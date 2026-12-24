@@ -5,6 +5,7 @@ import {
   HOME_ACCENTS, HOME_DOORS, HOME_ROOFS, HOME_TRIMS, HOME_WALL_BRICK, HOME_WALL_PLASTER,
   PARK_BOUNDS, SQUARE_BOUNDS, SPAWN_POINT, TOWN_ROADS, WORLD_BOUNDS, YARD_BOUNDS,
 } from './townConfig';
+import { generateBuildingInterior } from './interiorBuilder';
 import { populateTownExtras } from './townExtras';
 import { makeBuildingEntry } from './townFacing';
 import type { BuildingData, ColliderBox, TownPlan } from './types';
@@ -22,6 +23,7 @@ export function generateTown(seed: number): TownPlan {
       { wall: spec.wall, trim: spec.trim, roof: spec.roof, door: spec.door, accent: spec.accent },
       rng.int(1, 999999),
     );
+    b.interiorData = generateBuildingInterior(b);
     buildings.push(b);
     collidersBox.push({ id: b.id, kind: 'building', minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ });
   }
@@ -45,6 +47,7 @@ export function generateTown(seed: number): TownPlan {
       },
       rng.int(1, 999999),
     );
+    b.interiorData = generateBuildingInterior(b);
     buildings.push(b);
     collidersBox.push({ id: b.id, kind: 'building', minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ });
   });

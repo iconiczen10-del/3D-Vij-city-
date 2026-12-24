@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.2 — 2026-12-23
+- Added fullscreen landscape start screen ("Tap to play") with safe fullscreen and orientation-lock requests and graceful fallback when browsers block them.
+- Added portrait-mode "Rotate your phone" overlay that pauses the simulation until rotated back to landscape, plus a "Tap for fullscreen" restore button if fullscreen is exited.
+- Applied safe-area inset margins (`env(safe-area-inset-*)`) so minimap, FPS, joystick, controls, and captions stay clear of notches and rounded screen edges.
+- Converted all 22 buildings into hollow, enterable shells with real punched window and door openings matching outside dimensions and floor counts, seed-varied interior wall/floor/ceiling colors, daylight window glazing, and zero loading screens.
+- Added building-specific room layouts for homes (living room, kitchen, bedrooms, bathroom), Vij Mart (shop floor, counter, storage), Vij Bank (hall, counters, vault), Vij Town School (halls, classrooms, office), Vij Hospital (reception, wards, doctor rooms), Vijtech/Vij Capital/Vij Industries (work areas, meeting room, CEO room), and GJ Electricity (control room, switchgear, monitoring room, fenced gas plant yard).
+- Added alternating multi-floor staircases with matching floor slab cutouts and smooth elevation collision so every upper floor is walkable without loading or clipping.
+- Added interactive hinged doors (exterior and interior) and per-room wall light switches with ceiling fixtures and dynamic interior lighting; doors and switches work by direct tap raycasting or contextual buttons.
+- Extended `window.game` headless play API with `enter()`, `exit()`, `openDoor()`, `closeDoor()`, and `switchLight()`, and expanded `check()` to verify all rooms and doors across all 22 buildings.
+- Synced version to `0.1.2` across `version.ts`, `package.json`, `metadata.json`, `index.html`, `AI-PLAY.md`, and `changelog.md`.
+
 ## 0.1.1 — 2026-12-23
 - Added `.github/workflows/deploy.yml` to build `dist/` with Vite and deploy to GitHub Pages on every push to `main`.
 - Set Vite `base: '/3D-Vij-city-/'` in `vite.config.ts` so built scripts and assets resolve correctly under GitHub Pages instead of loading a blank white page.

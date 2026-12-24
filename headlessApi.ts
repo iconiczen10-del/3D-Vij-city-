@@ -1,6 +1,7 @@
 // headlessApi.ts — Exposes window.game when ?headless is active for automated AI testing
 import { PLAYER_RADIUS, resolveCollision } from './collision';
 import type { TownEngine } from './engine';
+import { createHeadlessActions } from './headlessActions';
 import { findBuildingByQuery, runTownCheck } from './headlessChecks';
 import { buildNavGrid, findPath } from './pathfinder';
 import { getNearestDoor } from './playerController';
@@ -13,6 +14,11 @@ declare global {
     game?: {
       observe(): Record<string, unknown>;
       walkTo(target: string | WalkTargetObj): Record<string, unknown>;
+      enter(building: string): Record<string, unknown>;
+      exit(): Record<string, unknown>;
+      openDoor(target?: string): Record<string, unknown>;
+      closeDoor(target?: string): Record<string, unknown>;
+      switchLight(room?: string, state?: boolean): Record<string, unknown>;
       step(seconds: number): Record<string, unknown>;
       check(): Record<string, unknown>;
       screenshot(): string;
@@ -47,28 +53,29 @@ export function attachHeadlessApi(engine: TownEngine): () => void {
         dist: Number(Math.hypot(p.x - b.door.x, p.z - b.door.z).toFixed(2)),
         door: { x: b.door.x, z: b.door.z },
       }))
-      .sort((a, b) => a.dist - b.dist)
-      .slice(0, 5);
+      .sort((a, b) => a.dist - b.dist).slice(0, 5);
     return {
-      version: APP_VERSION,
-      seed: engine.plan.seed,
+      version: APP_VERSION, seed: engine.plan.seed,
       time: { seconds: Number(engine.timeSeconds.toFixed(2)), formatted: hud.timeText, phase: hud.phase, day: hud.day, speed: hud.speed, paused: hud.paused },
-      player: { x: Number(p.x.toFixed(2)), y: 1.68, z: Number(p.z.toFixed(2)), yaw: Number(p.yaw.toFixed(3)), pitch: Number(p.pitch.toFixed(3)) },
+      player: { x: Number(p.x.toFixed(2)), y: Number(p.y.toFixed(2)), z: Number(p.z.toFixed(2)), floor: p.floor, yaw: Number(p.yaw.toFixed(3)), pitch: Number(p.pitch.toFixed(3)) },
+      insideBuilding: hud.insideRoom,
+      actionDoor: hud.actionDoor,
+      actionSwitch: hud.actionSwitch,
       nearDoor: getNearestDoor(engine.plan, p.x, p.z, 6.5),
       nearby,
       visitedDoors: Array.from(visitedDoors),
       buildings: engine.plan.buildings.map((b) => ({
-        id: b.id, name: b.name, category: b.category, residentCapacity: b.residentCapacity,
+        id: b.id, name: b.name, category: b.category, floors: b.floors, residentCapacity: b.residentCapacity,
+        rooms: b.interiorData?.rooms.map((r) => ({ id: r.id, name: r.name, floor: r.floor, lightOn: r.lightOn })) ?? [],
         door: { x: Number(b.door.x.toFixed(2)), z: Number(b.door.z.toFixed(2)) },
       })),
-      possibleActions: ['walkTo(<buildingId|name|square|park|{x,z}>)', 'step(<seconds>)', 'check()', 'screenshot()'],
+      possibleActions: ['walkTo', 'enter', 'exit', 'openDoor', 'closeDoor', 'switchLight', 'step', 'check', 'screenshot'],
     };
   };
 
   const walkTo = (target: string | WalkTargetObj) => {
     ensureNav();
-    const plan = engine.plan;
-    const p = engine.player;
+    const plan = engine.plan; const p = engine.player;
     let tx = p.x; let tz = p.z; let label = ''; let face: { x: number; z: number } | null = null;
     if (typeof target === 'string') {
       const k = target.trim().toLowerCase();
@@ -89,11 +96,10 @@ export function attachHeadlessApi(engine: TownEngine): () => void {
     for (const wp of path) {
       let guard = 0;
       while (guard++ < 40) {
-        const dx = wp.x - p.x; const dz = wp.z - p.z;
-        const dist = Math.hypot(dx, dz);
+        const dx = wp.x - p.x; const dz = wp.z - p.z; const dist = Math.hypot(dx, dz);
         if (dist < 0.45) break;
         const move = Math.min(dist, 0.75);
-        const res = resolveCollision(plan, p.x + (dx / dist) * move, p.z + (dz / dist) * move, PLAYER_RADIUS);
+        const res = resolveCollision(plan, p.x + (dx / dist) * move, p.z + (dz / dist) * move, PLAYER_RADIUS, p.floor);
         const stepped = Math.hypot(res.x - p.x, res.z - p.z);
         p.x = res.x; p.z = res.z; steps++;
         if (res.collided && stepped < 0.05) { blocked = true; break; }
@@ -111,11 +117,11 @@ export function attachHeadlessApi(engine: TownEngine): () => void {
     };
   };
 
+  const actions = createHeadlessActions(engine, walkTo);
   window.game = {
-    observe,
-    walkTo,
+    observe, walkTo, ...actions,
     step: (seconds: number) => { engine.advanceTime(seconds); return observe(); },
-    check: () => { ensureNav(); return runTownCheck(engine.plan, nav, runtimeErrors); },
+    check: () => { ensureNav(); return runTownCheck(engine.plan, nav, runtimeErrors, engine.interior); },
     screenshot: () => engine.screenshot(),
   };
 

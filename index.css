@@ -1,4 +1,4 @@
-/* index.css — Global Tailwind stylesheet and mobile landscape viewport rules */
+/* index.css — Global Tailwind stylesheet, mobile landscape viewport locks, and notch safe-area insets */
 @import "tailwindcss";
 
 html,
@@ -18,4 +18,11 @@ body,
 
 canvas {
   touch-action: none;
+}
+
+.hud-safe {
+  padding-top: max(12px, env(safe-area-inset-top));
+  padding-right: max(12px, env(safe-area-inset-right));
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  padding-left: max(12px, env(safe-area-inset-left));
 }

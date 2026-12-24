@@ -1,4 +1,4 @@
-# AI-PLAY.md — Vij Town (v0.1.1)
+# AI-PLAY.md — Vij Town (v0.1.2)
 
 Guide for automated testers and AI agents exploring **Vij Town** in headless mode.
 
@@ -11,45 +11,50 @@ Open the app with the `?headless` query flag (optionally specifying a determinis
 /?headless&seed=202601
 ```
 
-Wait until `typeof window.game === 'object'` before issuing commands.
+Headless mode automatically bypasses the "Tap to play" fullscreen start screen so `window.game` is ready as soon as `typeof window.game === 'object'`.
 
 ## API (`window.game`)
 
 ### `window.game.observe()`
 Returns plain JSON describing the current state:
-- `version`: `"0.1.1"`
+- `version`: `"0.1.2"`
 - `seed`: active town seed
 - `time`: `{ seconds, formatted, phase, day, speed, paused }`
-- `player`: `{ x, y, z, yaw, pitch }` (first-person SimGod, eye height `1.68 m`)
-- `nearDoor`: closest building door within `6.5 m` (or `null`)
+- `player`: `{ x, y, z, floor, yaw, pitch }` (first-person SimGod, eye height `1.66 m` above `y`)
+- `insideBuilding`: `null` outdoors, or `{ buildingId, buildingName, roomName, roomId, floor, lightOn }`
+- `actionDoor`: nearest door within reach (`{ id, label, isOpen }`) or `null`
+- `actionSwitch`: nearest room light switch within reach (`{ id, roomName, lightOn }`) or `null`
+- `nearDoor`: closest exterior building door within `6.5 m` (or `null`)
 - `nearby`: 5 nearest buildings sorted by distance to their front door
-- `visitedDoors`: array of building IDs reached via `walkTo()`
-- `buildings`: list of all 22 buildings with `id`, `name`, `category`, `residentCapacity`, and `door` `{ x, z }`
-- `possibleActions`: available API calls
+- `buildings`: all 22 buildings with `id`, `name`, `category`, `floors`, `residentCapacity`, `rooms[]`, and `door`
 
 ### `window.game.walkTo(target)`
-Walks the player step-by-step from the current position along a collision-aware path (same circle-vs-AABB/circle solver used in live play) and faces the target on arrival.
-- Accepts a building ID (e.g. `"vij_mart"`, `"home_01"`, `"gj_electricity"`), building name (e.g. `"Vij Bank"`, `"Town School"`), `"door:<id>"`, `"square"`, `"park"`, `"yard"`, or `{ x, z }`.
-- Returns `{ ok, arrived, blocked, target, distance, steps, position, visitedDoors }`.
+Walks the player step-by-step using collision-aware navigation to a building ID/name, `"square"`, `"park"`, `"yard"`, or `{ x, z }`.
+
+### `window.game.enter(building)`
+Walks to the building's front door, opens it, steps inside into the ground-floor entry room, and returns `{ ok, buildingId, buildingName, doorOpen, floor, room, roomId, position }`.
+
+### `window.game.exit()`
+Opens the active building's front door and walks back out to the front approach spot. Returns `{ ok, buildingId, position }`.
+
+### `window.game.openDoor(target?)` / `window.game.closeDoor(target?)`
+Opens or closes a specific door ID, a building front door (by ID/name), or the nearest door within reach. Returns `{ ok, doorId, label, isOpen }`.
+
+### `window.game.switchLight(room?, state?)`
+Toggles (or sets `true`/`false`) the light switch for the specified room ID/name or the room the player is currently standing in. Returns `{ ok, roomId, roomName, lightOn }`.
 
 ### `window.game.step(seconds)`
-Advances game time deterministically (`720` seconds = 1 full game day), updates sky/sun/moon/lamps/windows, renders immediately, and returns `observe()`.
-- Example: `window.game.step(360)` advances 12 game hours (morning to night).
+Advances game time deterministically (`720` seconds = 1 full game day), updates sky/sun/moon/lamps/windows/interior lights, renders immediately, and returns `observe()`.
 
 ### `window.game.check()`
-Runs structural and navigation verification:
-- Checks all 22 building footprints for overlaps
-- Checks resident capacity sum across the 14 homes (`35`)
-- Checks spawn and every door approach point for stuck spots
-- Runs BFS pathfinding from spawn to all 22 doors
-- Reports any runtime JS errors captured since boot
-- Returns `{ ok, buildingCount, homeCount, residentCapacity, reachableDoors, totalDoors, overlappingBuildings, unreachableDoors, stuckSpots, errors }`.
+Verifies:
+- All 22 building footprints have zero overlaps
+- All 14 homes sum to `35` resident capacity
+- All 22 exterior front doors are reachable from spawn
+- Every exterior and interior door opens/closes cleanly (`doorsFailedToOpen`)
+- Every room on every floor of all 22 buildings is reachable (`unreachableRooms`)
+- Spawn and door approaches have zero stuck spots
+- Zero runtime errors captured since boot
 
 ### `window.game.screenshot()`
-Synchronously renders the current camera frame and returns a PNG data URL (`data:image/png;base64,...`).
-
-## Suggested Verification Script
-
-1. `const r = window.game.check();` — confirm `r.ok === true`, `r.buildingCount === 22`, `r.homeCount === 14`, `r.residentCapacity === 35`, `r.reachableDoors === 22`.
-2. Loop over `window.game.observe().buildings` and call `window.game.walkTo(b.id)` — confirm every call returns `arrived: true`.
-3. Call `window.game.step(360)` to advance into night, verify `observe().time.phase === 'Night'`, and capture `window.game.screenshot()`.
+Synchronously renders the current frame and returns a PNG data URL (`data:image/png;base64,...`).

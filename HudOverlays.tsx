@@ -1,36 +1,64 @@
-// HudOverlays.tsx — Door proximity nameplate, landscape prompt, and WebGL context lost notice
+// HudOverlays.tsx — Active room/door caption, door open & light switch buttons, and WebGL context notice
 import React from 'react';
+import { DoorOpen, Lightbulb, LightbulbOff } from 'lucide-react';
 import type { HudSnapshot } from './types';
 
-interface DoorCaptionProps {
-  nearBuilding: HudSnapshot['nearBuilding'];
+interface HudBottomCenterProps {
+  hud: HudSnapshot;
+  onToggleDoor(doorId: string): void;
+  onToggleLight(roomId: string): void;
 }
 
-export const DoorCaption: React.FC<DoorCaptionProps> = ({ nearBuilding }) => {
-  if (!nearBuilding) return null;
-  return (
-    <div className="rounded-md border border-white/15 bg-[#12181d]/82 px-3 py-1.5 text-center text-xs text-[#f3efe5]">
-      <span className="font-semibold">{nearBuilding.name}</span>
-      <span className="mx-1.5 text-white/40">·</span>
-      <span className="capitalize text-white/75">{nearBuilding.category}</span>
-      {nearBuilding.capacity > 0 && (
-        <>
-          <span className="mx-1.5 text-white/40">·</span>
-          <span className="text-white/75 tabular-nums">{nearBuilding.capacity} residents</span>
-        </>
-      )}
-    </div>
-  );
-};
+export const HudBottomCenter: React.FC<HudBottomCenterProps> = ({ hud, onToggleDoor, onToggleLight }) => {
+  const { insideRoom, nearBuilding, actionDoor, actionSwitch } = hud;
+  if (!insideRoom && !nearBuilding && !actionDoor && !actionSwitch) return null;
 
-export const PortraitBanner: React.FC<{ visible: boolean; onDismiss(): void }> = ({ visible, onDismiss }) => {
-  if (!visible) return null;
   return (
-    <div className="fixed inset-x-4 bottom-20 z-30 flex items-center justify-between rounded-lg border border-white/20 bg-[#12181d]/92 px-3.5 py-2.5 text-xs text-[#f3efe5]">
-      <span>Rotate to landscape for the best walking view.</span>
-      <button type="button" onClick={onDismiss} className="ml-3 rounded bg-white/15 px-2 py-1 text-[11px]">
-        Dismiss
-      </button>
+    <div className="pointer-events-auto flex flex-col items-center gap-1.5">
+      <div className="flex flex-wrap items-center justify-center gap-1.5">
+        {actionDoor && (
+          <button
+            type="button"
+            onClick={() => onToggleDoor(actionDoor.id)}
+            className="flex min-h-[38px] items-center gap-1.5 rounded-md border border-white/20 bg-[#12181d]/88 px-3 py-1.5 text-xs font-medium text-[#f4f0e6] hover:bg-[#1e272e]"
+          >
+            <DoorOpen className="h-3.5 w-3.5 text-[#e6c478]" />
+            <span>{actionDoor.isOpen ? 'Close door' : 'Open door'}</span>
+          </button>
+        )}
+        {actionSwitch && (
+          <button
+            type="button"
+            onClick={() => onToggleLight(actionSwitch.id)}
+            className="flex min-h-[38px] items-center gap-1.5 rounded-md border border-white/20 bg-[#12181d]/88 px-3 py-1.5 text-xs font-medium text-[#f4f0e6] hover:bg-[#1e272e]"
+          >
+            {actionSwitch.lightOn ? <Lightbulb className="h-3.5 w-3.5 text-[#e6c478]" /> : <LightbulbOff className="h-3.5 w-3.5 text-white/60" />}
+            <span>{actionSwitch.lightOn ? 'Lights off' : 'Lights on'}</span>
+          </button>
+        )}
+      </div>
+
+      {insideRoom ? (
+        <div className="rounded-md border border-white/15 bg-[#12181d]/82 px-3 py-1 text-center text-xs text-[#f3efe5]">
+          <span className="font-semibold">{insideRoom.buildingName}</span>
+          <span className="mx-1.5 text-white/40">·</span>
+          <span>{insideRoom.roomName}</span>
+          <span className="mx-1.5 text-white/40">·</span>
+          <span className="text-white/75 tabular-nums">F{insideRoom.floor + 1}</span>
+        </div>
+      ) : nearBuilding ? (
+        <div className="rounded-md border border-white/15 bg-[#12181d]/82 px-3 py-1 text-center text-xs text-[#f3efe5]">
+          <span className="font-semibold">{nearBuilding.name}</span>
+          <span className="mx-1.5 text-white/40">·</span>
+          <span className="capitalize text-white/75">{nearBuilding.category}</span>
+          {nearBuilding.capacity > 0 && (
+            <>
+              <span className="mx-1.5 text-white/40">·</span>
+              <span className="text-white/75 tabular-nums">{nearBuilding.capacity} residents</span>
+            </>
+          )}
+        </div>
+      ) : null}
     </div>
   );
 };

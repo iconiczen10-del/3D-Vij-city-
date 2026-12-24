@@ -1,33 +1,33 @@
-// buildHomes.ts — Multi-part semi-realistic residential house builder for all 14 homes
+// buildHomes.ts — Exterior architectural details (roof, chimney, porch canopy, sign, hedges) over hollow home shell
 import * as THREE from 'three';
-import { createRng } from './rng';
-import { addDoorAssembly, addRoof, addWindow } from './buildRoofs';
+import { addRoof } from './buildRoofs';
 import type { MaterialLib } from './materialLib';
 import type { BuildingData } from './types';
 
 export function buildHomeMesh(b: BuildingData, mats: MaterialLib): THREE.Group {
-  const rng = createRng(b.windowSeed);
   const g = new THREE.Group();
   g.position.set(b.x, 0, b.z);
   g.rotation.y = b.rotY;
 
   const { w, d, wallHeight, floors, floorHeight, palette } = b;
-  const plinth = new THREE.Mesh(new THREE.BoxGeometry(w + 0.28, 0.36, d + 0.28), mats.concrete);
-  plinth.position.y = 0.18;
-  plinth.receiveShadow = true;
-  g.add(plinth);
 
-  const body = new THREE.Mesh(new THREE.BoxGeometry(w, wallHeight, d), mats.wall(b.wallStyle, palette.wall));
-  body.position.y = wallHeight / 2;
-  body.castShadow = true;
-  body.receiveShadow = true;
-  g.add(body);
+  // Low perimeter trim step below doorway level so player enters smoothly
+  const step = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.06, 0.65), mats.concrete);
+  step.position.set(0, 0.03, d / 2 + 0.3);
+  step.receiveShadow = true;
+  g.add(step);
 
-  // Subtle horizontal belt trim between floors
+  // Subtle horizontal belt trim between floors (on exterior face only)
   for (let f = 1; f < floors; f++) {
-    const band = new THREE.Mesh(new THREE.BoxGeometry(w + 0.12, 0.16, d + 0.12), mats.solid(palette.trim, 0.72, 0.04));
-    band.position.y = f * floorHeight;
-    g.add(band);
+    const fy = f * floorHeight;
+    const t = 0.09;
+    const fBand = new THREE.Mesh(new THREE.BoxGeometry(w + 0.14, 0.15, t), mats.solid(palette.trim, 0.72, 0.04));
+    fBand.position.set(0, fy, d / 2 + 0.03);
+    const bBand = fBand.clone(); bBand.position.z = -d / 2 - 0.03;
+    const lBand = new THREE.Mesh(new THREE.BoxGeometry(t, 0.15, d + 0.14), mats.solid(palette.trim, 0.72, 0.04));
+    lBand.position.set(-w / 2 - 0.03, fy, 0);
+    const rBand = lBand.clone(); rBand.position.x = w / 2 + 0.03;
+    g.add(fBand, bBand, lBand, rBand);
   }
 
   addRoof(g, b, mats);
@@ -42,46 +42,29 @@ export function buildHomeMesh(b: BuildingData, mats: MaterialLib): THREE.Group {
     g.add(chim, cap);
   }
 
-  // Front door with porch canopy & twin warm porch light fixture
-  addDoorAssembly(g, d, 1.15, 2.2, palette.door, palette.trim, mats, true, palette.accent);
+  // Front porch canopy & exterior porch light
+  const canopy = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.11, 0.95), mats.solid(palette.accent, 0.7, 0.1));
+  canopy.position.set(0, 2.45, d / 2 + 0.46);
+  canopy.rotation.x = 0.18;
+  canopy.castShadow = true;
   const porchLight = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.24, 0.18), mats.lampBulb);
-  porchLight.position.set(0.95, 2.15, d / 2 + 0.16);
-  g.add(porchLight);
+  porchLight.position.set(0.98, 2.15, d / 2 + 0.12);
+  g.add(canopy, porchLight);
 
-  // Crisp exterior nameplate beside the door
+  // Exterior nameplate above porch
   const sign = new THREE.Mesh(
-    new THREE.BoxGeometry(2.1, 0.52, 0.08),
+    new THREE.BoxGeometry(2.1, 0.5, 0.08),
     mats.sign(b.name, palette.accent, '#f7f4ec'),
   );
-  sign.position.set(0, 2.95, d / 2 + 0.12);
+  sign.position.set(0, 2.86, d / 2 + 0.08);
   g.add(sign);
 
-  // Front windows (leave center bay clear on ground floor for door)
-  const cols = Math.max(2, Math.floor((w - 1.2) / 2.5));
-  for (let f = 0; f < floors; f++) {
-    const wy = f * floorHeight + floorHeight * 0.52;
-    for (let c = 0; c < cols; c++) {
-      const wx = -((cols - 1) * 2.4) / 2 + c * 2.4;
-      if (f === 0 && Math.abs(wx) < 1.35) continue;
-      const lit = rng.chance(0.58) ? 'warm' : 'off';
-      addWindow(g, wx, wy, d / 2 + 0.01, 0, 1.12, 1.28, mats, lit, palette.trim);
-    }
-    // Back windows
-    for (let c = 0; c < Math.max(2, cols - 1); c++) {
-      const wx = -((Math.max(2, cols - 1) - 1) * 2.6) / 2 + c * 2.6;
-      addWindow(g, wx, wy, -d / 2 - 0.01, Math.PI, 1.1, 1.25, mats, rng.chance(0.45) ? 'warm' : 'off', palette.trim);
-    }
-    // Side windows
-    addWindow(g, w / 2 + 0.01, wy, 0, Math.PI / 2, 1.0, 1.2, mats, rng.chance(0.4) ? 'warm' : 'off', palette.trim);
-    addWindow(g, -w / 2 - 0.01, wy, 0, -Math.PI / 2, 1.0, 1.2, mats, rng.chance(0.4) ? 'warm' : 'off', palette.trim);
-  }
-
-  // Subtle decorative shrubs flanking front step
+  // Decorative low shrubs flanking front step
   const hedgeMat = mats.solid('#496a39', 0.92, 0.0);
-  const bushL = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.65, 0.7), hedgeMat);
-  bushL.position.set(-1.6, 0.32, d / 2 + 0.42);
+  const bushL = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.62, 0.65), hedgeMat);
+  bushL.position.set(-1.65, 0.31, d / 2 + 0.4);
   const bushR = bushL.clone();
-  bushR.position.x = 1.6;
+  bushR.position.x = 1.65;
   g.add(bushL, bushR);
 
   return g;
