@@ -1,4 +1,4 @@
-# AI-PLAY.md — Vij Town (v0.1.0)
+# AI-PLAY.md — Vij Town (v0.1.1)
 
 Guide for automated testers and AI agents exploring **Vij Town** in headless mode.
 
@@ -17,7 +17,7 @@ Wait until `typeof window.game === 'object'` before issuing commands.
 
 ### `window.game.observe()`
 Returns plain JSON describing the current state:
-- `version`: `"0.1.0"`
+- `version`: `"0.1.1"`
 - `seed`: active town seed
 - `time`: `{ seconds, formatted, phase, day, speed, paused }`
 - `player`: `{ x, y, z, yaw, pitch }` (first-person SimGod, eye height `1.68 m`)

@@ -1,6 +1,6 @@
 {
   "name": "Vij Town",
-  "description": "Walkable 3D small town simulator (v0.1.0) with 22 buildings, procedural textures, day/night cycle, mobile multi-touch controls, and deterministic seed generation.",
+  "description": "Walkable 3D small town simulator (v0.1.1) with 22 buildings, procedural textures, day/night cycle, mobile multi-touch controls, and deterministic seed generation.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
