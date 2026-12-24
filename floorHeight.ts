@@ -12,6 +12,7 @@ export function worldToLocal(b: BuildingData, wx: number, wz: number): [number, 
 
 export function findContainingBuilding(plan: TownPlan, x: number, z: number): BuildingData | null {
   for (const b of plan.buildings) {
+    if (b.collapsed) continue;
     if (x >= b.minX - 0.08 && x <= b.maxX + 0.08 && z >= b.minZ - 0.08 && z <= b.maxZ + 0.08) return b;
   }
   return null;
@@ -79,7 +80,7 @@ function pushFromWall(
       const door = idata.doors.find(
         (d) => (d.isExterior ? w.isExterior : d.floor === floor) && Math.hypot(d.localX - (cx + ux * op.offset), d.localZ - (cz + uz * op.offset)) < 0.4,
       );
-      if (!door || door.isOpen || door.openProgress > 0.65) return [lx, lz, false];
+      if (!door || door.broken || door.isOpen || door.openProgress > 0.65) return [lx, lz, false];
     }
   }
 
@@ -96,14 +97,37 @@ export function resolveBuildingInteriorCollision(
   radius: number,
 ): { x: number; z: number; collided: boolean } {
   const idata = b.interiorData;
-  if (!idata) return { x: wx, z: wz, collided: false };
+  if (!idata || b.collapsed) return { x: wx, z: wz, collided: false };
   let [lx, lz] = worldToLocal(b, wx, wz);
   let collided = false;
+  const fCols = idata.furnitureColliders;
   for (let pass = 0; pass < 3; pass++) {
     for (const w of idata.walls) {
       if (w.floor !== -1 && w.floor !== floor) continue;
       const [nx, nz, hit] = pushFromWall(lx, lz, w, radius, floor, idata);
       if (hit) { lx = nx; lz = nz; collided = true; }
+    }
+    if (fCols) {
+      for (const box of fCols) {
+        if (box.floor !== floor) continue;
+        const cx = Math.max(box.minX, Math.min(lx, box.maxX));
+        const cz = Math.max(box.minZ, Math.min(lz, box.maxZ));
+        const dx = lx - cx; const dz = lz - cz;
+        const dSq = dx * dx + dz * dz;
+        if (dSq < radius * radius) {
+          collided = true;
+          if (dSq > 1e-8) {
+            const d = Math.sqrt(dSq); const push = radius - d;
+            lx += (dx / d) * push; lz += (dz / d) * push;
+          } else {
+            const m = Math.min(lx - box.minX, box.maxX - lx, lz - box.minZ, box.maxZ - lz);
+            if (m === lx - box.minX) lx = box.minX - radius;
+            else if (m === box.maxX - lx) lx = box.maxX + radius;
+            else if (m === lz - box.minZ) lz = box.minZ - radius;
+            else lz = box.maxZ + radius;
+          }
+        }
+      }
     }
   }
   const c = Math.cos(b.rotY);

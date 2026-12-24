@@ -34,6 +34,7 @@ export function updateInteriorVisibility(
     let extraShown = 0;
     let visibleCount = 0;
     for (const e of entries) {
+      if (e.building.collapsed) { e.interiorGroup.visible = false; continue; }
       if (e.building.id === activeBuilding.id) {
         e.interiorGroup.visible = true;
         visibleCount++;
@@ -57,6 +58,7 @@ export function updateInteriorVisibility(
   _candidates.length = 0;
   for (const e of entries) {
     e.interiorGroup.visible = false;
+    if (e.building.collapsed) continue;
     const d = distToFootprint(e.building, px, pz);
     const open = !!e.exteriorDoor && (e.exteriorDoor.isOpen || e.exteriorDoor.openProgress > 0.02);
     if (open && d * d <= OPEN_VIEW_DIST_SQ) {

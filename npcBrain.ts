@@ -56,6 +56,10 @@ export function applyNeedDrift(npc: NpcAgent, gameHours: number): void {
     n.energy = clamp100(n.energy - gameHours * 2.2);
     n.hunger = clamp100(n.hunger + gameHours * 3.4);
     n.social = clamp100(n.social + gameHours * (a === 'leisure' ? 3.5 : 4.5));
+  } else if (a === 'flee') {
+    n.energy = clamp100(n.energy - gameHours * 9.0);
+    n.happiness = clamp100(n.happiness - gameHours * 18.0);
+    n.social = clamp100(n.social - gameHours * 3.0);
   } else {
     n.energy = clamp100(n.energy - gameHours * 3.4);
     n.hunger = clamp100(n.hunger + gameHours * 4.0);

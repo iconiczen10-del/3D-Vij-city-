@@ -1,4 +1,5 @@
 // interiorTypes.ts — Data structures for rooms, wall segments, openings, doors, switches, and stairs
+import type { FurnitureCollider, FurnitureItemData, RoomAnchor } from './furnitureTypes';
 export interface OpeningSpec {
   offset: number; // offset from wall segment center (-len/2 .. +len/2)
   bottom: number; // height from floor slab bottom (0 for doors)
@@ -37,6 +38,7 @@ export interface RoomData {
   switchWorldZ: number;
   switchRotY: number;
   lightOn: boolean;
+  broken?: boolean;
 }
 
 export interface DoorObjectData {
@@ -57,6 +59,7 @@ export interface DoorObjectData {
   swingDir: number; // +1 or -1
   roomA?: string;
   roomB?: string;
+  broken?: boolean;
 }
 
 export interface StairFlightData {
@@ -87,4 +90,7 @@ export interface BuildingInteriorData {
   doors: DoorObjectData[];
   stairs: StairFlightData[];
   cutoutsByFloor: Record<number, SlabCutout[]>;
+  furniture?: FurnitureItemData[];
+  furnitureColliders?: FurnitureCollider[];
+  activityAnchors?: RoomAnchor[];
 }

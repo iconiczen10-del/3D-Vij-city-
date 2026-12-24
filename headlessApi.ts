@@ -2,6 +2,8 @@
 import { PLAYER_RADIUS, resolveCollision } from './collision';
 import type { TownEngine } from './engine';
 import { createHeadlessActions } from './headlessActions';
+import type { ToolMode } from './breakableTypes';
+import { createHeadlessBreakable } from './headlessBreakable';
 import { findBuildingByQuery, runTownCheck } from './headlessChecks';
 import { buildNavGrid, findPath } from './pathfinder';
 import { getNearestDoor } from './playerController';
@@ -25,6 +27,10 @@ declare global {
       npcs(): Array<Record<string, unknown>>;
       npc(id: string): Record<string, unknown> | null;
       npcStats(): Record<string, unknown>;
+      setTool(mode: ToolMode): Record<string, unknown>;
+      breakAt(x: number, z: number, radius?: number, dmg?: number): Record<string, unknown>;
+      damageBuilding(id: string, amount?: number): Record<string, unknown>;
+      breakableStats(): Record<string, unknown>;
       screenshot(): string;
     };
   }
@@ -123,8 +129,9 @@ export function attachHeadlessApi(engine: TownEngine): () => void {
   };
 
   const actions = createHeadlessActions(engine, walkTo);
+  const brk = createHeadlessBreakable(engine);
   window.game = {
-    observe, walkTo, ...actions,
+    observe, walkTo, ...actions, ...brk,
     step: (seconds: number) => { engine.advanceTime(seconds); return observe(); },
     check: () => { ensureNav(); return runTownCheck(engine.plan, nav, runtimeErrors, engine.interior); },
     renderStats: () => ({ ...engine.renderEngine.getStats() }),

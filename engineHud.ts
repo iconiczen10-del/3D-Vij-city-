@@ -1,4 +1,5 @@
 // engineHud.ts — Builds compact HUD telemetry snapshots including optional inspected citizen state
+import type { BreakableEngine } from './breakableEngine';
 import { getActiveRoom, sampleFloorY } from './floorHeight';
 import type { InteriorRuntime } from './interiorRuntime';
 import type { NpcSimulation } from './npcSimulation';
@@ -19,6 +20,8 @@ export function buildHudSnapshot(
   timeSeconds: number,
   speed: number,
   paused: boolean,
+  inspectedLabel: string | null = null,
+  breakable?: BreakableEngine,
 ): HudSnapshot {
   const m = Math.floor((((timeSeconds / DAY_DURATION_SECONDS) % 1) + 1) % 1 * 1440);
   const b = sampleFloorY(plan, player.x, player.z, player.y).building;
@@ -26,18 +29,13 @@ export function buildHudSnapshot(
   const nd = interior.nearestDoor(player.x, player.z, player.floor, 3.6);
   const ns = interior.nearestSwitch(player.x, player.z, player.floor, 3.6);
   const stats = renderEngine.getStats();
+  const bs = breakable?.getStats();
   return {
     timeText: `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`,
     phase: sky.phase,
     day: Math.floor(timeSeconds / DAY_DURATION_SECONDS) + 1,
-    speed,
-    paused,
-    fps: stats.fps,
-    playerX: player.x,
-    playerZ: player.z,
-    playerY: player.y,
-    floor: player.floor,
-    yaw: player.yaw,
+    speed, paused, fps: stats.fps,
+    playerX: player.x, playerZ: player.z, playerY: player.y, floor: player.floor, yaw: player.yaw,
     insideRoom: b && rm ? {
       buildingId: b.id, buildingName: b.name, roomName: rm.name,
       roomId: rm.id, floor: rm.floor, lightOn: rm.lightOn,
@@ -47,6 +45,11 @@ export function buildHudSnapshot(
     nearBuilding: b ? null : getNearestDoor(plan, player.x, player.z, 6.5),
     selectedNpc: selectedNpcId ? npcSim.getSnapshot(selectedNpcId) : null,
     npcCount: npcSim.metrics.totalNpcs,
+    inspectedLabel,
+    toolMode: bs?.tool ?? 'hand',
+    powerOnline: bs?.powerOnline ?? true,
+    brokenCount: bs?.brokenCount ?? 0,
+    collapsedCount: bs?.collapsedBuildings ?? 0,
     renderStats: { ...stats },
   };
 }

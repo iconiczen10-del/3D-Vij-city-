@@ -2,12 +2,14 @@
 import * as THREE from 'three';
 import { buildDoorsAndSwitches, type DoorMeshBinding, type SwitchMeshBinding } from './buildInteriorProps';
 import { makePunchedWallGeo, makeSlabWithCutouts } from './buildWallOpening';
+import { buildBuildingFurnitureMeshes, type FurnitureHitBinding } from './furnitureBuilder';
 import { buildMergedMesh, prepGeo } from './geoMerge';
 import type { BuildingInteriorData, DoorObjectData } from './interiorTypes';
 import type { MaterialLib } from './materialLib';
 import type { BuildingData } from './types';
 
 export type { DoorMeshBinding, SwitchMeshBinding } from './buildInteriorProps';
+export type { FurnitureHitBinding } from './furnitureBuilder';
 export interface BuildingCullEntry {
   building: BuildingData;
   interiorGroup: THREE.Group;
@@ -16,9 +18,11 @@ export interface BuildingCullEntry {
 export interface InteriorRig {
   group: THREE.Group;
   interiorGroup: THREE.Group;
+  furnitureGroup: THREE.Group;
   exteriorDoor: DoorObjectData | null;
   doors: DoorMeshBinding[];
   switches: SwitchMeshBinding[];
+  furnitureHits: FurnitureHitBinding[];
 }
 
 export function buildInteriorMesh(b: BuildingData, data: BuildingInteriorData, mats: MaterialLib): InteriorRig {
@@ -115,5 +119,8 @@ export function buildInteriorMesh(b: BuildingData, data: BuildingInteriorData, m
   addIf(interiorGroup, buildMergedMesh(railGeos, mats.darkMetal, false, false));
 
   const { doors, switches, exteriorDoor } = buildDoorsAndSwitches(b, data, mats, shellGroup, interiorGroup);
-  return { group: root, interiorGroup, exteriorDoor, doors, switches };
+  const furnitureGroup = new THREE.Group();
+  interiorGroup.add(furnitureGroup);
+  const furnitureHits = buildBuildingFurnitureMeshes(b, data, mats, furnitureGroup);
+  return { group: root, interiorGroup, furnitureGroup, exteriorDoor, doors, switches, furnitureHits };
 }

@@ -10,6 +10,7 @@ import { NpcInspector } from './NpcInspector';
 import { applyLookDelta } from './playerController';
 import { RenderDebugOverlay } from './RenderDebugOverlay';
 import { FullscreenRestoreButton, requestFullscreenLandscape, RotateOverlay, StartOverlay } from './StartOverlay';
+import { ToolBar } from './ToolBar';
 import type { HudSnapshot, QualityLevel } from './types';
 import { useViewportState } from './useViewportState';
 import { APP_NAME, DEFAULT_SEED } from './version';
@@ -134,8 +135,9 @@ export default function App() {
               onToggleDoor={(id) => { engineRef.current?.interior.toggleDoor(id); if (engineRef.current) setHud(engineRef.current.getHud()); }}
               onToggleLight={(id) => { engineRef.current?.interior.toggleLight(id); if (engineRef.current) setHud(engineRef.current.getHud()); }}
             />
-            <div className="flex w-28 justify-end">
-              {showLookHint && !cfg.headless && <span className="text-right text-[11px] text-white/70 drop-shadow">Drag to look · tap doors</span>}
+            <div className="flex flex-col items-end gap-1">
+              {showLookHint && !cfg.headless && <span className="text-right text-[11px] text-white/70 drop-shadow">Drag to look · tap to use</span>}
+              <ToolBar tool={hud.toolMode ?? 'hand'} onSelect={(t) => { engineRef.current?.setTool(t); if (engineRef.current) setHud(engineRef.current.getHud()); }} />
             </div>
           </div>
         </div>

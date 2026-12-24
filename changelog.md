@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.1.7 — 2026-12-24
+- Added **Breakable Engine v1.0** turning Vij Town into a permanently destructible session sandbox (no repair button; fresh intact town from seed on reload or regenerate).
+- Added compact 3-button God-mode tool switcher (`ToolBar.tsx`): **Hand** (normal explore, doors, switches, inspect citizens & furniture), **Hammer** (targeted breaking within `14 m`), and **Force** (Wrecking Force shockwave blast across `8 m` radius up to `30 m`).
+- Made **all indoor and outdoor targets breakable**: interior furniture (per-building on-demand mesh refresh keeping boot geometry merged), doors (permanently knocked off hinges and passable), room lights/switches (permanently shattered), street/park lamps (with glow pools extinguished), benches, broadleaf/pine trees, home front shrubs, flower beds, square fountain, and park gazebo (`breakableProps.ts`, `breakableActions.ts`, `breakableEngine.ts`).
+- Implemented **full collapse for all 22 buildings** (`buildingCollapse.ts`, `rubbleBuilder.ts`): integrity drains `100 -> 0` with damage shake, cracking debris, and pivot-compensated tilt/sink collapse into a low permanent stone/brick rubble mound that clears building colliders and hides `interiorGroup`.
+- Added **town-wide blackout**: collapsing **GJ Electricity** or destroying all its control consoles permanently cuts `powerOnline` to `false`, turning off street lamps, lit windows, signs, and room lights with a quiet blackout HUD notice (`HudOverlays.tsx`, `engine.ts`).
+- Added fixed **pooled debris & dust physics** (`debrisPool.ts`, `dustPool.ts`): `320` recycled `InstancedMesh` debris chunks with gravity, bounce, drag, and spin, `64` dust puffs, and an expanding shockwave ring.
+- Added **procedural local Web Audio synthesis** (`breakableAudio.ts`) for material-matched glass, wood, metal, stone, foliage impacts, shockwave blasts, building collapses, and power blackouts.
+- Connected destruction events directly to autonomous citizens (`npcPanic.ts`, `npcSimulation.ts`, `npcBrain.ts`, `npcNavigation.ts`): nearby citizens drop happiness and flee away from impacts, indoor citizens evict outdoors on building collapse, and collapsed buildings are skipped by citizen AI.
+- Extended `window.game` headless API (`headlessBreakable.ts`, `headlessApi.ts`) with `setTool()`, `breakAt()`, `damageBuilding()`, and `breakableStats()`, and synced version to `0.1.7` across `version.ts`, `package.json`, `metadata.json`, `index.html`, `AI-PLAY.md`, `hh3_architecture.md`, and `changelog.md`.
+
+## 0.1.6 — 2026-12-24
+- Furnished all **125 rooms across all 22 buildings** with seeded, composite multi-part procedural furniture (`furnitureTypes.ts`, `furnitureHome.ts`, `furnitureCivic.ts`, `furniturePlanner.ts`, `furnitureMeshHome.ts`, `furnitureMeshCivic.ts`, `furnitureBuilder.ts`).
+- Homes include living rooms (sofa, coffee table, rug, TV console, floor lamp, plant), kitchens (counter/sink, gas stove, fridge, dining table & chairs), bedrooms (bed, nightstand, wardrobe, rug, study desk/chair where space allows), and bathrooms (toilet, sink & mirror vanity, glass shower stall).
+- Civic, commercial, industrial, and utility buildings feature stocked Vij Mart aisles & checkout counters, Vij Bank teller dividers & gold bullion vault racks, school classrooms with chalkboards & desks, hospital reception, wards with beds/IV monitors/screens & exam rooms, offices with dual-monitor workstations/conference tables/executive suites, Vij Industries workbenches, and GJ Electricity angled control consoles & switchgear cabinets.
+- Added exclusion-zone clearance checks reserving doorways, stairs, landings, and light switches so zero furniture blocks movement, plus floor-scoped solid collision around major furnishings (`floorHeight.ts`).
+- Merged furniture geometry by material inside each building's cullable interior group so distant closed buildings add zero draw calls, with bottom-center grounding flush on each floor slab.
+- Connected autonomous citizens (`npcNavigation.ts`) to room activity anchors (`sleep`, `work`, `eat`, `shop`, `leisure`) so citizens stand beside beds, desks, counters, and aisles indoors.
+- Added lightweight tap-to-inspect captions (`HudOverlays.tsx`, `engine.ts`) for featured furnishings, extended `check()` with furniture/anchor metrics, and synced version to `0.1.6` across `version.ts`, `package.json`, `metadata.json`, `index.html`, `AI-PLAY.md`, `hh3_architecture.md`, and `changelog.md`.
+
 ## 0.1.5 — 2026-12-24
 - Added **NPC Engine 1.0 (NPE 1.0)** with **30 persistent autonomous citizens** (`npcTypes.ts`, `npcRoster.ts`, `npcBrain.ts`, `npcNavigation.ts`, `npcSocial.ts`, `npcSimulation.ts`, `npcModel.ts`, `npcRenderer.ts`, `NpcInspector.tsx`, `engineHud.ts`).
 - Each citizen has a unique seeded identity, name, age, personality, home (across the 14 homes), occupation & workplace (matching Vij Mart, Vij Bank, School, Hospital, Vijtech, Vij Capital, Vij Industries, GJ Electricity, plus students/retirees), money, personal stats, and persistent family/coworker/friend relationships.

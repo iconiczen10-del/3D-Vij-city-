@@ -7,12 +7,18 @@ import type { MaterialLib } from './materialLib';
 import type { RenderEngine } from './renderEngine';
 import type { TownPlan } from './types';
 
+export interface BuiltProps {
+  group: THREE.Group;
+  fountainGroup: THREE.Group;
+  gazeboGroup: THREE.Group;
+}
+
 export function buildProps(
   plan: TownPlan,
   mats: MaterialLib,
   parent: THREE.Object3D,
   renderEngine?: RenderEngine,
-): THREE.Group {
+): BuiltProps {
   const group = new THREE.Group();
   const inst = renderEngine?.instancing;
   buildTrees(plan.trees, mats, group, inst);
@@ -134,5 +140,5 @@ export function buildProps(
   renderEngine?.frustum.registerObject('park_gazebo', gz, 'structure');
 
   parent.add(group);
-  return group;
+  return { group, fountainGroup: fountain, gazeboGroup: gz };
 }

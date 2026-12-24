@@ -1,4 +1,4 @@
-<!-- hh3_architecture.md — Development architecture specification and flat-root module map for Vij Town (v0.1.5) -->
+<!-- hh3_architecture.md — Development architecture specification and flat-root module map for Vij Town (v0.1.7) -->
 # HH3 ARCHITECTURE — Version 1.0
 
 Internal development documentation only. Do not expose HH3 terminology, rules, or methodology details in end-user UI, help screens, about pages, logs, or error messages.
@@ -42,7 +42,7 @@ The application must run without external network access.
 
 ---
 
-## Vij Town Project Architecture (`v0.1.5`)
+## Vij Town Project Architecture (`v0.1.7`)
 
 ### Entry, UI & Viewport
 - `index.html` — HTML entry point, viewport meta, safe-area config (exempt from 150-line cap).
@@ -59,7 +59,7 @@ The application must run without external network access.
 - `minimap.ts` — 2D Canvas live town minimap renderer with outdoor citizen dots.
 
 ### Core Config, State & Town Generation
-- `version.ts` — Single source of truth (`APP_NAME`, `APP_VERSION = '0.1.5'`, `DAY_DURATION_SECONDS`, `DEFAULT_SEED`).
+- `version.ts` — Single source of truth (`APP_NAME`, `APP_VERSION = '0.1.7'`, `DAY_DURATION_SECONDS`, `DEFAULT_SEED`).
 - `types.ts` — Shared TypeScript interfaces for town layout, buildings, colliders, and HUD snapshots.
 - `rng.ts` — Seeded deterministic PRNG.
 - `townConfig.ts` — Road grid, square, park, and yard layout constants.
@@ -79,13 +79,22 @@ The application must run without external network access.
 - `playerController.ts` — First-person movement, joystick/keyboard input, look deltas, nearest door lookup.
 - `interiorCull.ts` — Dynamic interior visibility culling (inside, open doors, closest 2 in view).
 - `interiorRuntime.ts` — Door swing animation, shared-material light switches, PointLight pool, tap raycasting.
-- `interiorCheck.ts` — Reachability and door-open verification across all 22 buildings and 125 rooms.
+- `interiorCheck.ts` — Reachability, door-open, and furniture clearance verification across all 22 buildings and 125 rooms.
+- `furnitureTypes.ts`, `furnitureHome.ts`, `furnitureCivic.ts`, `furniturePlanner.ts` — Contracts, residential/civic room layouts, and exclusion-zone planner reserving doors, switches, and stairs.
+- `furnitureMeshHome.ts`, `furnitureMeshCivic.ts`, `furnitureBuilder.ts` — Composite multi-part procedural furnishings merged by material inside cullable interiors with tap inspection.
 
 ### NPC Engine 1.0 (Decoupled Citizen Simulation & Rendering)
 - `npcTypes.ts`, `npcRoles.ts`, `npcRoster.ts` — Contracts, role/palette tables, and deterministic generator for 30 persistent citizens, households, and initial relationships.
-- `npcBrain.ts`, `npcSocial.ts` — Utility AI decision brain, game-time need progression, proximity chats, and relationship growth.
+- `npcBrain.ts`, `npcSocial.ts`, `npcPanic.ts` — Utility AI decision brain, need progression, proximity chats, panic fleeing, and collapse eviction.
 - `npcNavigation.ts`, `npcSimulation.ts` — Pathfinder-backed travel, building entry/exit, staggered AI ticks, and simulation metrics.
 - `npcModel.ts`, `npcRenderer.ts` — Shared-geometry articulated 3D citizen rigs, animation LOD, frustum/interior culling bridge, and tap raycasting.
+
+### Breakable Engine v1.0 (Destruction, Debris, Audio & Collapses)
+- `breakableTypes.ts`, `breakableAudio.ts` — Tool/target/event contracts, debris palettes, and procedural local Web Audio impact/collapse synthesizer.
+- `dustPool.ts`, `debrisPool.ts` — Pre-allocated `InstancedMesh` debris chunk pool (`320`), dust puff pool (`64`), and shockwave ring.
+- `rubbleBuilder.ts`, `buildingCollapse.ts` — Building integrity (`100 -> 0`), damage shake, pivot-compensated tilt/sink collapse, and permanent rubble mounds.
+- `breakableProps.ts`, `breakableActions.ts`, `breakableEngine.ts` — Outdoor instanced prop/landmark hiding, furniture/door/light breaking, GJ Electricity blackout, and central impact resolver.
+- `ToolBar.tsx`, `headlessBreakable.ts` — Compact 3-button God-mode switcher (`Hand · Hammer · Force`) and headless destruction test hooks.
 
 ### 3D Rendering, Procedural Textures & Render Engine v1.0
 - `engineRender.ts`, `engineHud.ts`, `engine.ts` — WebGL setup, HUD snapshot builder, Render Engine v1.0 & NPE 1.0 loop.

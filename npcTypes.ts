@@ -4,7 +4,7 @@ export type NpcPersonality =
   | 'frugal' | 'cheerful' | 'reserved' | 'energetic';
 
 export type NpcActivity =
-  | 'sleep' | 'eat' | 'work' | 'socialize' | 'leisure' | 'shop' | 'commute' | 'idle';
+  | 'sleep' | 'eat' | 'work' | 'socialize' | 'leisure' | 'shop' | 'commute' | 'idle' | 'flee';
 
 export type NpcRelationKind = 'family' | 'coworker' | 'friend' | 'close_friend' | 'acquaintance';
 
@@ -85,6 +85,7 @@ export interface NpcAgent {
   socialPartnerId: string | null;
   socialCooldown: number;
   lastEvent: string;
+  fleeTimer?: number;
   // Simulation bookkeeping
   decisionsMade: number;
   isMoving: boolean;
@@ -116,6 +117,7 @@ export interface NpcSimMetrics {
   workingCount: number;
   sleepingCount: number;
   socializingCount: number;
+  fleeingCount?: number;
   decisionsMade: number;
   pathfindsRun: number;
   totalRelations: number;

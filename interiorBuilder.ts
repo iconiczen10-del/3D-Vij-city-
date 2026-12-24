@@ -1,4 +1,5 @@
 // interiorBuilder.ts — Generates complete wall, window, door, stair, slab cutout, and room data per building
+import { planBuildingFurniture } from './furniturePlanner';
 import { createRng } from './rng';
 import { planRoomsForFloor } from './interiorRooms';
 import type { BuildingInteriorData, DoorObjectData, OpeningSpec, RoomData, SlabCutout, StairFlightData, WallSegData } from './interiorTypes';
@@ -138,5 +139,9 @@ export function generateBuildingInterior(b: BuildingData): BuildingInteriorData 
       });
     });
   }
-  return { buildingId: b.id, wallColor, ceilingColor, floorColor, rooms, walls, doors, stairs, cutoutsByFloor };
+  const furn = planBuildingFurniture(b, rooms, doors, stairs);
+  return {
+    buildingId: b.id, wallColor, ceilingColor, floorColor, rooms, walls, doors, stairs, cutoutsByFloor,
+    furniture: furn.items, furnitureColliders: furn.colliders, activityAnchors: furn.anchors,
+  };
 }

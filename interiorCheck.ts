@@ -6,6 +6,10 @@ export interface InteriorCheckResult {
   reachableRooms: number;
   totalRooms: number;
   totalDoorsAll: number;
+  totalFurniture: number;
+  furnishedRooms: number;
+  furnitureColliders: number;
+  activityAnchors: number;
   unreachableRooms: string[];
   doorsFailedToOpen: string[];
 }
@@ -15,11 +19,21 @@ export function checkAllInteriors(plan: TownPlan, runtime: InteriorRuntime | nul
   const doorsFailedToOpen: string[] = [];
   let totalRooms = 0;
   let totalDoorsAll = 0;
+  let totalFurniture = 0;
+  let furnishedRooms = 0;
+  let furnitureColliders = 0;
+  let activityAnchors = 0;
 
   for (const b of plan.buildings) {
     const idata = b.interiorData;
     if (!idata) continue;
     totalDoorsAll += idata.doors.length;
+    const fItems = idata.furniture ?? [];
+    totalFurniture += fItems.length;
+    furnitureColliders += (idata.furnitureColliders ?? []).length;
+    activityAnchors += (idata.activityAnchors ?? []).length;
+    const roomIdsWithFurn = new Set(fItems.map((it) => it.roomId));
+    furnishedRooms += roomIdsWithFurn.size;
 
     // 1) Verify every door can be opened & restored cleanly
     for (const d of idata.doors) {
@@ -51,7 +65,6 @@ export function checkAllInteriors(plan: TownPlan, runtime: InteriorRuntime | nul
         unreachableRooms.push(`${b.id}:${rm.name}`);
         continue;
       }
-      // On each floor, verify either the room is the front/landing room OR has an interior door linking to it
       const isEntryOrMain = rm.minZ <= 0 && rm.maxZ > 0 || rm.kind === 'main' || rm.kind === 'living' || (rm.floor > 0 && rm.maxZ > 0.5);
       const hasDoor = idata.doors.some((d) => !d.isExterior && d.floor === rm.floor && (d.roomA === rm.name || d.roomB === rm.name));
       if (!isEntryOrMain && !hasDoor) unreachableRooms.push(`${b.id}:${rm.name}`);
@@ -62,6 +75,10 @@ export function checkAllInteriors(plan: TownPlan, runtime: InteriorRuntime | nul
     reachableRooms: totalRooms - unreachableRooms.length,
     totalRooms,
     totalDoorsAll,
+    totalFurniture,
+    furnishedRooms,
+    furnitureColliders,
+    activityAnchors,
     unreachableRooms,
     doorsFailedToOpen,
   };

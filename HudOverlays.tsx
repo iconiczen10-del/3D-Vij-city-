@@ -10,11 +10,22 @@ interface HudBottomCenterProps {
 }
 
 export const HudBottomCenter: React.FC<HudBottomCenterProps> = ({ hud, onToggleDoor, onToggleLight }) => {
-  const { insideRoom, nearBuilding, actionDoor, actionSwitch } = hud;
-  if (!insideRoom && !nearBuilding && !actionDoor && !actionSwitch) return null;
+  const { insideRoom, nearBuilding, actionDoor, actionSwitch, inspectedLabel, powerOnline } = hud;
+  const blackout = powerOnline === false;
+  if (!insideRoom && !nearBuilding && !actionDoor && !actionSwitch && !inspectedLabel && !blackout) return null;
 
   return (
     <div className="pointer-events-auto flex flex-col items-center gap-1.5">
+      {blackout && (
+        <div className="rounded-md border border-[#d46b4b]/50 bg-[#231513]/90 px-3 py-1 text-center text-[11px] font-medium text-[#f2c6b6]">
+          Power offline · Town blackout
+        </div>
+      )}
+      {inspectedLabel && (
+        <div className="rounded-md border border-white/15 bg-[#12181d]/88 px-3 py-1 text-center text-xs text-[#e6c478]">
+          {inspectedLabel}
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-center gap-1.5">
         {actionDoor && (
           <button

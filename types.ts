@@ -30,6 +30,7 @@ export interface BuildingData {
   palette: BuildingPalette; door: DoorSpec; interior: InteriorStub;
   interiorData?: BuildingInteriorData; windowSeed: number;
   minX: number; maxX: number; minZ: number; maxZ: number;
+  collapsed?: boolean;
 }
 
 export interface ColliderBox {
@@ -79,5 +80,10 @@ export interface HudSnapshot {
   nearBuilding: { id: string; name: string; category: string; dist: number; capacity: number } | null;
   selectedNpc?: NpcInspectorSnapshot | null;
   npcCount?: number;
+  inspectedLabel?: string | null;
+  toolMode?: 'hand' | 'hammer' | 'force';
+  powerOnline?: boolean;
+  brokenCount?: number;
+  collapsedCount?: number;
   renderStats?: RenderStatsSnapshot;
 }

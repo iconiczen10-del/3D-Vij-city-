@@ -1,4 +1,4 @@
-# AI-PLAY.md — Vij Town (v0.1.5)
+# AI-PLAY.md — Vij Town (v0.1.7)
 
 Guide for automated testers and AI agents exploring **Vij Town** in headless mode.
 
@@ -17,7 +17,7 @@ Headless mode automatically bypasses the "Tap to play" fullscreen start screen s
 
 ### `window.game.observe()`
 Returns plain JSON describing the current state:
-- `version`: `"0.1.5"`
+- `version`: `"0.1.7"`
 - `seed`: active town seed
 - `citizens`: `30` persistent citizens
 - `time`: `{ seconds, formatted, phase, day, speed, paused }`
@@ -53,7 +53,7 @@ Verifies:
 - All 14 homes sum to `35` resident capacity
 - All 22 exterior front doors are reachable from spawn
 - Every exterior and interior door opens/closes cleanly (`doorsFailedToOpen`)
-- Every room on every floor of all 22 buildings is reachable (`unreachableRooms`)
+- Every room on every floor of all 22 buildings is reachable (`unreachableRooms`) and furnished (`furnishedRooms`, `totalFurniture`, `furnitureColliders`, `activityAnchors`)
 - Spawn and door approaches have zero stuck spots
 - Zero runtime errors captured since boot
 
@@ -62,6 +62,9 @@ Returns live **Render Engine v1.0** telemetry (`totalObjects`, `visibleObjects`,
 
 ### `window.game.npcs()` / `window.game.npc(id)` / `window.game.npcStats()`
 Inspects the **30 persistent autonomous citizens** (`npcs()` returns summaries, `npc(id)` returns full snapshot with needs and top relationships, `npcStats()` returns live simulation and rendered counts).
+
+### `window.game.setTool(mode)` / `window.game.breakAt(x, z, radius?, dmg?)` / `window.game.damageBuilding(id, amount?)` / `window.game.breakableStats()`
+Controls **Breakable Engine v1.0** (`mode`: `"hand" | "hammer" | "force"`), fires shockwave blasts, damages or collapses buildings into rubble (including **GJ Electricity** blackout), and returns live stats (`tool`, `powerOnline`, `totalTargets`, `brokenCount`, `damagedBuildings`, `collapsedBuildings`, `activeDebris`, `activeDust`, `debrisRecycled`, `blackoutTriggered`).
 
 ### `window.game.screenshot()`
 Synchronously renders the current frame and returns a PNG data URL (`data:image/png;base64,...`).

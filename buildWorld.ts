@@ -4,18 +4,29 @@ import { buildCivicMesh } from './buildCivic';
 import { buildCommercialMesh } from './buildCommercial';
 import { buildGround } from './buildGround';
 import { buildHomeMesh } from './buildHomes';
-import { buildInteriorMesh, type BuildingCullEntry, type DoorMeshBinding, type SwitchMeshBinding } from './buildInteriorMesh';
+import { buildInteriorMesh, type BuildingCullEntry, type DoorMeshBinding, type FurnitureHitBinding, type SwitchMeshBinding } from './buildInteriorMesh';
 import { buildPowerPlantMesh } from './buildPowerPlant';
 import { buildProps } from './buildProps';
 import type { InstanceTransform } from './instancedRenderingManager';
 import type { MaterialLib } from './materialLib';
 import type { RenderEngine } from './renderEngine';
-import type { TownPlan } from './types';
+import type { BuildingData, TownPlan } from './types';
+
+export interface BuildingRigRecord {
+  building: BuildingData;
+  rootGroup: THREE.Group;
+  interiorGroup: THREE.Group | null;
+  furnitureGroup: THREE.Group | null;
+}
 
 export interface BuiltWorld {
   doors: DoorMeshBinding[];
   switches: SwitchMeshBinding[];
   cullEntries: BuildingCullEntry[];
+  furnitureHits: FurnitureHitBinding[];
+  buildingRigs: BuildingRigRecord[];
+  fountainGroup: THREE.Group | null;
+  gazeboGroup: THREE.Group | null;
 }
 
 export function populateWorldGroup(
@@ -30,17 +41,24 @@ export function populateWorldGroup(
   const doors: DoorMeshBinding[] = [];
   const switches: SwitchMeshBinding[] = [];
   const cullEntries: BuildingCullEntry[] = [];
+  const furnitureHits: FurnitureHitBinding[] = [];
+  const buildingRigs: BuildingRigRecord[] = [];
   const shrubItems: InstanceTransform[] = [];
 
   buildGround(plan, mats, group);
 
   for (const b of plan.buildings) {
     const bGroup = new THREE.Group();
+    let interiorGroup: THREE.Group | null = null;
+    let furnitureGroup: THREE.Group | null = null;
     if (b.interiorData) {
       const rig = buildInteriorMesh(b, b.interiorData, mats);
       bGroup.add(rig.group);
+      interiorGroup = rig.interiorGroup;
+      furnitureGroup = rig.furnitureGroup;
       doors.push(...rig.doors);
       switches.push(...rig.switches);
+      furnitureHits.push(...rig.furnitureHits);
       cullEntries.push({ building: b, interiorGroup: rig.interiorGroup, exteriorDoor: rig.exteriorDoor });
     }
     if (b.category === 'home') {
@@ -55,6 +73,7 @@ export function populateWorldGroup(
     else bGroup.add(buildCivicMesh(b, mats));
 
     group.add(bGroup);
+    buildingRigs.push({ building: b, rootGroup: bGroup, interiorGroup, furnitureGroup });
     renderEngine?.frustum.registerObject(b.id, bGroup, 'building', { occluderId: b.id });
   }
 
@@ -76,7 +95,10 @@ export function populateWorldGroup(
     }
   }
 
-  buildProps(plan, mats, group, renderEngine);
+  const builtProps = buildProps(plan, mats, group, renderEngine);
   renderEngine?.configureWorld(plan.buildings, cullEntries);
-  return { doors, switches, cullEntries };
+  return {
+    doors, switches, cullEntries, furnitureHits, buildingRigs,
+    fountainGroup: builtProps.fountainGroup, gazeboGroup: builtProps.gazeboGroup,
+  };
 }
