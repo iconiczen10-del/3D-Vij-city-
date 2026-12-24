@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.1.4 — 2026-12-24
+- Added **Render Engine v1.0** modular optimization system (`renderEngine.ts`, `frustumCullingManager.ts`, `occlusionCullingManager.ts`, `instancedRenderingManager.ts`, `renderStats.ts`, `RenderDebugOverlay.tsx`).
+- Implemented custom 6-plane frustum culling (`FrustumCullingManager`) with spatial 2D grid bucketing, reusable zero-GC math/bounds volumes, camera-motion dirty checks, dynamic object support, and immediate reveal on entering view.
+- Implemented conservative analytic angular-wedge occlusion culling (`OcclusionCullingManager`) using the closest large buildings as occluders, vertical height slope projection (so taller rooftops/stacks peeking over are never hidden), and 2-frame anti-flicker hysteresis with immediate reveal.
+- Implemented `InstancedRenderingManager` managing `THREE.InstancedMesh` batches with per-instance transform and visibility updates for trees (5 batches), street/park lamps & night glow pools (7 batches), wooden benches (3 batches), flower beds & blooms (2 batches), and all 28 home front shrubs (1 batch) — 18 instanced batches total.
+- Grouped each building's shell, interior, and exterior details into a single cullable group coordinated with existing interior visibility culling so culled buildings skip interior checks cleanly without duplication.
+- Added optional **Render Engine v1.0** debug overlay (`?renderDebug`, `F3`, or Settings toggle; disabled by default) showing total/visible objects, frustum/occlusion/interior culled counts, draw calls, instanced mesh/instance counts, triangles, FPS, frame time ms, and cull CPU ms.
+- Exposed `window.game.renderStats()` in headless mode and documented it in `AI-PLAY.md`.
+- Synced version to `0.1.4` across `version.ts`, `package.json`, `metadata.json`, `index.html`, `AI-PLAY.md`, and `changelog.md`.
+
+## 0.1.3 — 2026-12-24
+- Added dynamic interior visibility culling (`interiorCull.ts`): interiors are hidden by default outdoors and only render when the player is inside that building, when an exterior door is open within 26 m (up to 3), or for at most 2 nearby buildings within 12 m in front of the camera.
+- Split each building into an always-visible exterior shell (`shellGroup`) and a cullable `interiorGroup` so exterior walls, windows, and doors stay intact while hidden interiors cost zero draw calls.
+- Merged static geometry across buildings, windows, stairs, ground roads/markings/crosswalks/walkways, street/park lamps, glow pools, benches, gazebo posts, flower beds, and the gas plant fence/tanks (`geoMerge.ts`), cutting draw calls by over 10× without changing visuals or features.
+- Shared reusable PBR materials for window glass panes, ceiling light bulbs (on/off), and wall switch plates/levers instead of creating unique per-room materials, and switched `flower` blooms to `InstancedMesh`.
+- Disabled per-frame shadow map auto-updates and refresh directional shadows only when the sun moves, quality changes, time jumps, or the town regenerates.
+- Filtered tap raycasting to only exterior or currently visible interior doors and switches, and added dirty-checking to interior PointLights, sky color updates, and night emissive updates.
+- Synced version to `0.1.3` across `version.ts`, `package.json`, `metadata.json`, `index.html`, `AI-PLAY.md`, and `changelog.md`.
+
 ## 0.1.2 — 2026-12-23
 - Added fullscreen landscape start screen ("Tap to play") with safe fullscreen and orientation-lock requests and graceful fallback when browsers block them.
 - Added portrait-mode "Rotate your phone" overlay that pauses the simulation until rotated back to landscape, plus a "Tap for fullscreen" restore button if fullscreen is exited.

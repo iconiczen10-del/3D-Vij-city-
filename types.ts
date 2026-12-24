@@ -1,5 +1,6 @@
 // types.ts — Core data contracts for town layout, buildings, doors, interiors, and runtime state
 import type { BuildingInteriorData } from './interiorTypes';
+import type { RenderStatsSnapshot } from './renderStats';
 export type QualityLevel = 'low' | 'medium' | 'high';
 export type BuildingCategory = 'home' | 'shop' | 'bank' | 'school' | 'hospital' | 'office' | 'industrial' | 'utility';
 export type RoofType = 'gable' | 'hip' | 'flat' | 'sawtooth' | 'pediment';
@@ -75,4 +76,5 @@ export interface HudSnapshot {
   actionDoor: { id: string; label: string; isOpen: boolean } | null;
   actionSwitch: { id: string; roomName: string; lightOn: boolean } | null;
   nearBuilding: { id: string; name: string; category: string; dist: number; capacity: number } | null;
+  renderStats?: RenderStatsSnapshot;
 }

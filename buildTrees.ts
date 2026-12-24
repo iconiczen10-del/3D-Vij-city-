@@ -1,11 +1,15 @@
-// buildTrees.ts — Instanced broadleaf and pine tree meshes with tint and scale variation
+// buildTrees.ts — Instanced broadleaf and pine tree meshes registered with Render Engine v1.0
 import * as THREE from 'three';
+import type { InstancedRenderingManager, InstanceTransform } from './instancedRenderingManager';
 import type { MaterialLib } from './materialLib';
 import type { TreeData } from './types';
 
-export function buildTrees(trees: TreeData[], mats: MaterialLib, target: THREE.Group): void {
-  const dummy = new THREE.Object3D();
-  const color = new THREE.Color();
+export function buildTrees(
+  trees: TreeData[],
+  mats: MaterialLib,
+  target: THREE.Group,
+  instancing?: InstancedRenderingManager,
+): void {
   const broad = trees.filter((t) => t.species === 'broadleaf');
   const pines = trees.filter((t) => t.species === 'pine');
 
@@ -13,29 +17,50 @@ export function buildTrees(trees: TreeData[], mats: MaterialLib, target: THREE.G
   const leafMat = new THREE.MeshStandardMaterial({ roughness: 0.88, metalness: 0.0 });
   mats.materials.push(leafMat);
 
+  const makeBatch = (
+    id: string,
+    geo: THREE.BufferGeometry,
+    mat: THREE.Material,
+    items: InstanceTransform[],
+    castShadow: boolean,
+  ) => {
+    if (items.length === 0) return;
+    if (instancing) {
+      instancing.createBatch(id, geo, mat, items, target, { castShadow, receiveShadow: false, ownsGeometry: true });
+      return;
+    }
+    const dummy = new THREE.Object3D();
+    const color = new THREE.Color();
+    const mesh = new THREE.InstancedMesh(geo, mat, items.length);
+    mesh.castShadow = castShadow;
+    let hasColor = false;
+    items.forEach((it, i) => {
+      dummy.position.set(it.x, it.y, it.z);
+      dummy.rotation.set(0, it.ry ?? 0, 0);
+      dummy.scale.set(it.sx ?? 1, it.sy ?? 1, it.sz ?? 1);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+      if (it.color) {
+        color.set(it.color).multiplyScalar(it.colorScale ?? 1);
+        mesh.setColorAt(i, color);
+        hasColor = true;
+      }
+    });
+    mesh.computeBoundingSphere();
+    if (hasColor && mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    target.add(mesh);
+  };
+
   if (broad.length > 0) {
     const tGeo = new THREE.CylinderGeometry(0.22, 0.34, 3.0, 7);
     tGeo.translate(0, 1.5, 0);
     const cGeo = new THREE.IcosahedronGeometry(2.1, 1);
     cGeo.scale(1.0, 0.92, 1.0);
     cGeo.translate(0, 4.1, 0);
-    const trunks = new THREE.InstancedMesh(tGeo, trunkMat, broad.length);
-    const crowns = new THREE.InstancedMesh(cGeo, leafMat, broad.length);
-    crowns.castShadow = true;
-    broad.forEach((t, i) => {
-      dummy.position.set(t.x, 0, t.z);
-      dummy.rotation.set(0, t.rotY, 0);
-      dummy.scale.setScalar(t.scale);
-      dummy.updateMatrix();
-      trunks.setMatrixAt(i, dummy.matrix);
-      crowns.setMatrixAt(i, dummy.matrix);
-      color.set(t.tint);
-      crowns.setColorAt(i, color);
-    });
-    trunks.computeBoundingSphere();
-    crowns.computeBoundingSphere();
-    if (crowns.instanceColor) crowns.instanceColor.needsUpdate = true;
-    target.add(trunks, crowns);
+    const trunkItems = broad.map((t) => ({ x: t.x, y: 0, z: t.z, ry: t.rotY, sx: t.scale, sy: t.scale, sz: t.scale }));
+    const crownItems = broad.map((t) => ({ x: t.x, y: 0, z: t.z, ry: t.rotY, sx: t.scale, sy: t.scale, sz: t.scale, color: t.tint }));
+    makeBatch('trees_broad_trunks', tGeo, trunkMat, trunkItems, false);
+    makeBatch('trees_broad_crowns', cGeo, leafMat, crownItems, true);
   }
 
   if (pines.length > 0) {
@@ -45,27 +70,10 @@ export function buildTrees(trees: TreeData[], mats: MaterialLib, target: THREE.G
     pc1Geo.translate(0, 3.6, 0);
     const pc2Geo = new THREE.ConeGeometry(1.3, 3.2, 7);
     pc2Geo.translate(0, 5.5, 0);
-    const trunks = new THREE.InstancedMesh(ptGeo, trunkMat, pines.length);
-    const low = new THREE.InstancedMesh(pc1Geo, leafMat, pines.length);
-    const top = new THREE.InstancedMesh(pc2Geo, leafMat, pines.length);
-    low.castShadow = true;
-    pines.forEach((t, i) => {
-      dummy.position.set(t.x, 0, t.z);
-      dummy.rotation.set(0, t.rotY, 0);
-      dummy.scale.setScalar(t.scale);
-      dummy.updateMatrix();
-      trunks.setMatrixAt(i, dummy.matrix);
-      low.setMatrixAt(i, dummy.matrix);
-      top.setMatrixAt(i, dummy.matrix);
-      color.set(t.tint).multiplyScalar(0.86);
-      low.setColorAt(i, color);
-      top.setColorAt(i, color);
-    });
-    trunks.computeBoundingSphere();
-    low.computeBoundingSphere();
-    top.computeBoundingSphere();
-    if (low.instanceColor) low.instanceColor.needsUpdate = true;
-    if (top.instanceColor) top.instanceColor.needsUpdate = true;
-    target.add(trunks, low, top);
+    const trunkItems = pines.map((t) => ({ x: t.x, y: 0, z: t.z, ry: t.rotY, sx: t.scale, sy: t.scale, sz: t.scale }));
+    const crownItems = pines.map((t) => ({ x: t.x, y: 0, z: t.z, ry: t.rotY, sx: t.scale, sy: t.scale, sz: t.scale, color: t.tint, colorScale: 0.86 }));
+    makeBatch('trees_pine_trunks', ptGeo, trunkMat, trunkItems, false);
+    makeBatch('trees_pine_low', pc1Geo, leafMat, crownItems, true);
+    makeBatch('trees_pine_top', pc2Geo, leafMat, crownItems, false);
   }
 }

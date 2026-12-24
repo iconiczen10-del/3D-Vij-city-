@@ -59,13 +59,5 @@ export function buildHomeMesh(b: BuildingData, mats: MaterialLib): THREE.Group {
   sign.position.set(0, 2.86, d / 2 + 0.08);
   g.add(sign);
 
-  // Decorative low shrubs flanking front step
-  const hedgeMat = mats.solid('#496a39', 0.92, 0.0);
-  const bushL = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.62, 0.65), hedgeMat);
-  bushL.position.set(-1.65, 0.31, d / 2 + 0.4);
-  const bushR = bushL.clone();
-  bushR.position.x = 1.65;
-  g.add(bushL, bushR);
-
   return g;
 }

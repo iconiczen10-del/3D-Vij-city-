@@ -7,22 +7,25 @@ import { HudTopBar } from './HudTopBar';
 import { Joystick } from './Joystick';
 import { drawMinimap } from './minimap';
 import { applyLookDelta } from './playerController';
+import { RenderDebugOverlay } from './RenderDebugOverlay';
 import { FullscreenRestoreButton, requestFullscreenLandscape, RotateOverlay, StartOverlay } from './StartOverlay';
 import type { HudSnapshot, QualityLevel } from './types';
 import { useViewportState } from './useViewportState';
 import { APP_NAME, DEFAULT_SEED } from './version';
 
-function parseUrlConfig(): { seed: number; headless: boolean } {
+function parseUrlConfig(): { seed: number; headless: boolean; debug: boolean } {
   const params = new URLSearchParams(window.location.search);
   const parsed = Number.parseInt(params.get('seed') ?? '', 10);
-  return { seed: Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_SEED, headless: params.has('headless') };
+  return {
+    seed: Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_SEED,
+    headless: params.has('headless'),
+    debug: params.has('renderDebug'),
+  };
 }
-
 function defaultQuality(): QualityLevel {
   const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
   return isTouch && Math.min(window.innerWidth, window.innerHeight) < 600 ? 'low' : 'medium';
 }
-
 const INIT_HUD: HudSnapshot = {
   timeText: '09:30', phase: 'Morning', day: 1, speed: 1, paused: false, fps: 30,
   playerX: 0, playerZ: 12.5, playerY: 0, floor: 0, yaw: 0,
@@ -41,17 +44,20 @@ export default function App() {
   const { isPortrait, fsLost, setFsLost } = useViewportState(cfg.headless, engineRef);
   const [seed, setSeed] = useState(cfg.seed);
   const [quality, setQuality] = useState<QualityLevel>(defaultQuality);
+  const [renderDebug, setRenderDebug] = useState(cfg.debug);
   const [hud, setHud] = useState<HudSnapshot>(INIT_HUD);
   const [contextLost, setContextLost] = useState(false);
   const [showLookHint, setShowLookHint] = useState(true);
 
   useEffect(() => {
-    const mount = mountRef.current;
-    if (!mount) return;
+    const mount = mountRef.current; if (!mount) return;
     const engine = createTownEngine(mount, cfg.seed, quality, setContextLost);
     engineRef.current = engine;
     const detachHeadless = cfg.headless ? attachHeadlessApi(engine) : undefined;
-    const onDown = (e: KeyboardEvent) => { if (!(e.target instanceof HTMLInputElement)) engine.player.keys.add(e.code); };
+    const onDown = (e: KeyboardEvent) => {
+      if (e.code === 'F3') { e.preventDefault(); setRenderDebug((v) => !v); return; }
+      if (!(e.target instanceof HTMLInputElement)) engine.player.keys.add(e.code);
+    };
     const onUp = (e: KeyboardEvent) => engine.player.keys.delete(e.code);
     window.addEventListener('keydown', onDown);
     window.addEventListener('keyup', onUp);
@@ -64,9 +70,7 @@ export default function App() {
       window.clearInterval(timer);
       window.removeEventListener('keydown', onDown);
       window.removeEventListener('keyup', onUp);
-      detachHeadless?.();
-      engine.dispose();
-      engineRef.current = null;
+      detachHeadless?.(); engine.dispose(); engineRef.current = null;
     };
   }, [cfg.headless, cfg.seed]);
 
@@ -76,7 +80,6 @@ export default function App() {
     setFsLost(!ok ? false : !document.fullscreenElement);
     setStarted(true);
   };
-
   const onLookDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!started || isPortrait || lookPtr.current) return;
     lookPtr.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 };
@@ -84,16 +87,14 @@ export default function App() {
     if (showLookHint) setShowLookHint(false);
   };
   const onLookMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const lp = lookPtr.current;
-    if (!lp || lp.id !== e.pointerId) return;
+    const lp = lookPtr.current; if (!lp || lp.id !== e.pointerId) return;
     const dx = e.clientX - lp.x; const dy = e.clientY - lp.y;
     lp.moved += Math.hypot(dx, dy);
     if (engineRef.current) applyLookDelta(engineRef.current.player, dx, dy);
     lp.x = e.clientX; lp.y = e.clientY;
   };
   const onLookEnd = (e: React.PointerEvent<HTMLDivElement>) => {
-    const lp = lookPtr.current;
-    if (!lp || lp.id !== e.pointerId) return;
+    const lp = lookPtr.current; if (!lp || lp.id !== e.pointerId) return;
     lookPtr.current = null;
     if (lp.moved < 9 && engineRef.current) {
       const nx = (e.clientX / window.innerWidth) * 2 - 1;
@@ -112,10 +113,12 @@ export default function App() {
             <div className="flex flex-col gap-1">
               <canvas ref={mapRef} width={116} height={96} aria-label="Town minimap" className="rounded-lg border border-white/20 bg-[#1c2520] shadow-md" />
               <span className="px-0.5 text-[11px] font-medium tracking-wide text-white/85 drop-shadow">{APP_NAME}</span>
+              <RenderDebugOverlay visible={renderDebug} stats={hud.renderStats} />
             </div>
             <div className="flex flex-col items-end gap-1.5">
               <HudTopBar
                 hud={hud} quality={quality} seed={seed}
+                renderDebug={renderDebug} onToggleDebug={() => setRenderDebug((v) => !v)}
                 onSpeed={(s) => { engineRef.current?.setSpeed(s); engineRef.current?.setPaused(false); if (engineRef.current) setHud(engineRef.current.getHud()); }}
                 onTogglePause={() => { if (!engineRef.current) return; engineRef.current.setPaused(!engineRef.current.paused); setHud(engineRef.current.getHud()); }}
                 onQuality={(q) => { setQuality(q); engineRef.current?.setQuality(q); }}

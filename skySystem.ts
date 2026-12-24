@@ -7,7 +7,7 @@ export interface SkySystem {
   moonLight: THREE.DirectionalLight;
   nightFactor: number;
   phase: string;
-  update(timeOfDay01: number): void;
+  update(timeOfDay01: number): boolean;
   setShadowQuality(enabled: boolean, size: number): void;
   dispose(): void;
 }
@@ -73,39 +73,34 @@ export function createSkySystem(scene: THREE.Scene, allowShadows: boolean): SkyS
   sunLight.castShadow = allowShadows;
   sunLight.shadow.mapSize.set(1024, 1024);
   const d = 92;
-  sunLight.shadow.camera.left = -d;
-  sunLight.shadow.camera.right = d;
-  sunLight.shadow.camera.top = d;
-  sunLight.shadow.camera.bottom = -d;
-  sunLight.shadow.camera.near = 10;
-  sunLight.shadow.camera.far = 280;
-  sunLight.shadow.bias = -0.0005;
-  sunLight.shadow.normalBias = 0.04;
+  sunLight.shadow.camera.left = -d; sunLight.shadow.camera.right = d;
+  sunLight.shadow.camera.top = d; sunLight.shadow.camera.bottom = -d;
+  sunLight.shadow.camera.near = 10; sunLight.shadow.camera.far = 280;
+  sunLight.shadow.bias = -0.0005; sunLight.shadow.normalBias = 0.04;
   scene.add(sunLight);
 
   const moonLight = new THREE.DirectionalLight('#8ca6cc', 0.55);
   scene.add(moonLight);
-
   const hemiLight = new THREE.HemisphereLight('#a9cef2', '#6e6a56', 0.9);
   scene.add(hemiLight);
 
-  const cDayTop = new THREE.Color('#3f7fc4');
-  const cDayHor = new THREE.Color('#cfe1ef');
-  const cDawnTop = new THREE.Color('#475c8a');
-  const cDawnHor = new THREE.Color('#e8a67c');
-  const cNightTop = new THREE.Color('#0c1424');
-  const cNightHor = new THREE.Color('#19253b');
-  const cSunDay = new THREE.Color('#fff2db');
-  const cSunLow = new THREE.Color('#ffb46f');
-  const cHemiDay = new THREE.Color('#a8ccf0');
-  const cHemiNight = new THREE.Color('#23324d');
-  const cGroundDay = new THREE.Color('#6c6853');
-  const cGroundNight = new THREE.Color('#1c2029');
+  const cDayTop = new THREE.Color('#3f7fc4'); const cDayHor = new THREE.Color('#cfe1ef');
+  const cDawnTop = new THREE.Color('#475c8a'); const cDawnHor = new THREE.Color('#e8a67c');
+  const cNightTop = new THREE.Color('#0c1424'); const cNightHor = new THREE.Color('#19253b');
+  const cSunDay = new THREE.Color('#fff2db'); const cSunLow = new THREE.Color('#ffb46f');
+  const cHemiDay = new THREE.Color('#a8ccf0'); const cHemiNight = new THREE.Color('#23324d');
+  const cGroundDay = new THREE.Color('#6c6853'); const cGroundNight = new THREE.Color('#1c2029');
+
+  let lastTime = -1;
+  let lastShadowTime = -1;
 
   const sys: SkySystem = {
     sunLight, hemiLight, moonLight, nightFactor: 0, phase: 'Morning',
-    update(timeOfDay01: number) {
-      const hour = ((timeOfDay01 % 1) + 1) % 1 * 24;
+    update(timeOfDay01: number): boolean {
+      const wrapped = ((timeOfDay01 % 1) + 1) % 1;
+      if (Math.abs(wrapped - lastTime) < 0.00008 && lastTime >= 0) return false;
+      lastTime = wrapped;
+      const hour = wrapped * 24;
       const angle = ((hour - 6) / 24) * Math.PI * 2;
       const sx = Math.cos(angle) * 0.85;
       const sy = Math.sin(angle);
@@ -127,14 +122,18 @@ export function createSkySystem(scene: THREE.Scene, allowShadows: boolean): SkyS
       sunLight.position.copy(uniforms.uSunDir.value).multiplyScalar(140);
       sunLight.intensity = Math.max(0, sy > -0.08 ? day * 2.55 : 0);
       sunLight.color.copy(cSunLow).lerp(cSunDay, THREE.MathUtils.smoothstep(sy, 0.02, 0.35));
-
       moonLight.position.copy(uniforms.uMoonDir.value).multiplyScalar(120);
       moonLight.intensity = night * 0.72;
       hemiLight.color.copy(cHemiNight).lerp(cHemiDay, day);
       hemiLight.groundColor.copy(cGroundNight).lerp(cGroundDay, day);
       hemiLight.intensity = 0.42 + day * 0.62;
-
       sys.phase = hour < 5.5 ? 'Night' : hour < 7.5 ? 'Dawn' : hour < 12 ? 'Morning' : hour < 17.5 ? 'Afternoon' : hour < 19.5 ? 'Dusk' : 'Night';
+
+      if (lastShadowTime < 0 || Math.abs(wrapped - lastShadowTime) >= 0.0025 || Math.abs(wrapped - lastShadowTime) > 0.5) {
+        lastShadowTime = wrapped;
+        return true;
+      }
+      return false;
     },
     setShadowQuality(enabled: boolean, size: number) {
       sunLight.castShadow = enabled;

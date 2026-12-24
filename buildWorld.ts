@@ -1,37 +1,82 @@
-// buildWorld.ts — Assembles ground, all 22 hollow enterable buildings with interiors, and town props
+// buildWorld.ts — Assembles ground, 22 grouped cullable buildings, instanced shrubs/props, and registers Render Engine v1.0
 import * as THREE from 'three';
 import { buildCivicMesh } from './buildCivic';
 import { buildCommercialMesh } from './buildCommercial';
 import { buildGround } from './buildGround';
 import { buildHomeMesh } from './buildHomes';
-import { buildInteriorMesh, type DoorMeshBinding, type SwitchMeshBinding } from './buildInteriorMesh';
+import { buildInteriorMesh, type BuildingCullEntry, type DoorMeshBinding, type SwitchMeshBinding } from './buildInteriorMesh';
 import { buildPowerPlantMesh } from './buildPowerPlant';
 import { buildProps } from './buildProps';
+import type { InstanceTransform } from './instancedRenderingManager';
 import type { MaterialLib } from './materialLib';
+import type { RenderEngine } from './renderEngine';
 import type { TownPlan } from './types';
 
 export interface BuiltWorld {
   doors: DoorMeshBinding[];
   switches: SwitchMeshBinding[];
+  cullEntries: BuildingCullEntry[];
 }
 
-export function populateWorldGroup(group: THREE.Group, plan: TownPlan, mats: MaterialLib): BuiltWorld {
+export function populateWorldGroup(
+  group: THREE.Group,
+  plan: TownPlan,
+  mats: MaterialLib,
+  renderEngine?: RenderEngine,
+): BuiltWorld {
   while (group.children.length > 0) group.remove(group.children[0]);
+  renderEngine?.resetScene();
+
   const doors: DoorMeshBinding[] = [];
   const switches: SwitchMeshBinding[] = [];
+  const cullEntries: BuildingCullEntry[] = [];
+  const shrubItems: InstanceTransform[] = [];
+
   buildGround(plan, mats, group);
+
   for (const b of plan.buildings) {
+    const bGroup = new THREE.Group();
     if (b.interiorData) {
       const rig = buildInteriorMesh(b, b.interiorData, mats);
-      group.add(rig.group);
+      bGroup.add(rig.group);
       doors.push(...rig.doors);
       switches.push(...rig.switches);
+      cullEntries.push({ building: b, interiorGroup: rig.interiorGroup, exteriorDoor: rig.exteriorDoor });
     }
-    if (b.category === 'home') group.add(buildHomeMesh(b, mats));
-    else if (b.category === 'utility') group.add(buildPowerPlantMesh(b, plan, mats));
-    else if (b.category === 'office' || b.category === 'industrial') group.add(buildCommercialMesh(b, mats));
-    else group.add(buildCivicMesh(b, mats));
+    if (b.category === 'home') {
+      bGroup.add(buildHomeMesh(b, mats));
+      const s = Math.sin(b.rotY); const c = Math.cos(b.rotY);
+      const localZ = b.d / 2 + 0.4;
+      for (const lx of [-1.65, 1.65]) {
+        shrubItems.push({ x: b.x + lx * c + localZ * s, y: 0.31, z: b.z - lx * s + localZ * c, ry: b.rotY });
+      }
+    } else if (b.category === 'utility') bGroup.add(buildPowerPlantMesh(b, plan, mats));
+    else if (b.category === 'office' || b.category === 'industrial') bGroup.add(buildCommercialMesh(b, mats));
+    else bGroup.add(buildCivicMesh(b, mats));
+
+    group.add(bGroup);
+    renderEngine?.frustum.registerObject(b.id, bGroup, 'building', { occluderId: b.id });
   }
-  buildProps(plan, mats, group);
-  return { doors, switches };
+
+  // All 28 home front shrubs rendered in a single instanced draw call
+  if (shrubItems.length > 0) {
+    const shrubGeo = new THREE.BoxGeometry(1.1, 0.62, 0.65);
+    const shrubMat = mats.solid('#496a39', 0.92, 0.0);
+    if (renderEngine) {
+      renderEngine.instancing.createBatch('home_shrubs', shrubGeo, shrubMat, shrubItems, group, { ownsGeometry: true });
+    } else {
+      const m = new THREE.InstancedMesh(shrubGeo, shrubMat, shrubItems.length);
+      const d = new THREE.Object3D();
+      shrubItems.forEach((it, i) => {
+        d.position.set(it.x, it.y, it.z); d.rotation.set(0, it.ry ?? 0, 0); d.updateMatrix();
+        m.setMatrixAt(i, d.matrix);
+      });
+      m.computeBoundingSphere();
+      group.add(m);
+    }
+  }
+
+  buildProps(plan, mats, group, renderEngine);
+  renderEngine?.configureWorld(plan.buildings, cullEntries);
+  return { doors, switches, cullEntries };
 }

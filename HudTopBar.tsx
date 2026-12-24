@@ -5,38 +5,22 @@ import type { HudSnapshot, QualityLevel } from './types';
 import { APP_NAME, APP_VERSION } from './version';
 
 interface HudTopBarProps {
-  hud: HudSnapshot;
-  quality: QualityLevel;
-  seed: number;
-  onSpeed(speed: number): void;
-  onTogglePause(): void;
-  onQuality(q: QualityLevel): void;
-  onRegenerate(seed: number): void;
+  hud: HudSnapshot; quality: QualityLevel; seed: number; renderDebug: boolean;
+  onToggleDebug(): void; onSpeed(speed: number): void; onTogglePause(): void;
+  onQuality(q: QualityLevel): void; onRegenerate(seed: number): void;
 }
-
 const SPEEDS = [1, 5, 20, 60];
 const QUALITIES: QualityLevel[] = ['low', 'medium', 'high'];
 
 export const HudTopBar: React.FC<HudTopBarProps> = ({
-  hud,
-  quality,
-  seed,
-  onSpeed,
-  onTogglePause,
-  onQuality,
-  onRegenerate,
+  hud, quality, seed, renderDebug, onToggleDebug, onSpeed, onTogglePause, onQuality, onRegenerate,
 }) => {
   const [open, setOpen] = useState(false);
   const [seedInput, setSeedInput] = useState(String(seed));
-
   const applySeed = () => {
     const parsed = Number.parseInt(seedInput.trim(), 10);
     if (Number.isFinite(parsed) && parsed > 0) onRegenerate(parsed);
-    else {
-      const next = Math.floor(Math.random() * 899999 + 100000);
-      setSeedInput(String(next));
-      onRegenerate(next);
-    }
+    else { const next = Math.floor(Math.random() * 899999 + 100000); setSeedInput(String(next)); onRegenerate(next); }
   };
 
   return (
@@ -129,6 +113,19 @@ export const HudTopBar: React.FC<HudTopBarProps> = ({
               </button>
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={onToggleDebug}
+            className={`mt-3 flex w-full items-center justify-between rounded border px-2.5 py-1.5 text-[11px] font-medium transition-colors ${
+              renderDebug
+                ? 'border-[#e6c478]/60 bg-[#e6c478]/20 text-[#e6c478]'
+                : 'border-white/15 bg-black/25 text-white/75 hover:text-white'
+            }`}
+          >
+            <span>Render stats (F3)</span>
+            <span className="font-mono">{renderDebug ? 'ON' : 'OFF'}</span>
+          </button>
         </div>
       )}
     </div>

@@ -21,6 +21,7 @@ declare global {
       switchLight(room?: string, state?: boolean): Record<string, unknown>;
       step(seconds: number): Record<string, unknown>;
       check(): Record<string, unknown>;
+      renderStats(): Record<string, unknown>;
       screenshot(): string;
     };
   }
@@ -122,6 +123,7 @@ export function attachHeadlessApi(engine: TownEngine): () => void {
     observe, walkTo, ...actions,
     step: (seconds: number) => { engine.advanceTime(seconds); return observe(); },
     check: () => { ensureNav(); return runTownCheck(engine.plan, nav, runtimeErrors, engine.interior); },
+    renderStats: () => ({ ...engine.renderEngine.getStats() }),
     screenshot: () => engine.screenshot(),
   };
 

@@ -1,4 +1,4 @@
-# AI-PLAY.md — Vij Town (v0.1.2)
+# AI-PLAY.md — Vij Town (v0.1.4)
 
 Guide for automated testers and AI agents exploring **Vij Town** in headless mode.
 
@@ -17,7 +17,7 @@ Headless mode automatically bypasses the "Tap to play" fullscreen start screen s
 
 ### `window.game.observe()`
 Returns plain JSON describing the current state:
-- `version`: `"0.1.2"`
+- `version`: `"0.1.4"`
 - `seed`: active town seed
 - `time`: `{ seconds, formatted, phase, day, speed, paused }`
 - `player`: `{ x, y, z, floor, yaw, pitch }` (first-person SimGod, eye height `1.66 m` above `y`)
@@ -55,6 +55,9 @@ Verifies:
 - Every room on every floor of all 22 buildings is reachable (`unreachableRooms`)
 - Spawn and door approaches have zero stuck spots
 - Zero runtime errors captured since boot
+
+### `window.game.renderStats()`
+Returns live **Render Engine v1.0** telemetry (`totalObjects`, `visibleObjects`, `frustumCulled`, `occlusionCulled`, `interiorCulled`, `drawCalls`, `instancedMeshCount`, `instanceCount`, `triangles`, `fps`, `frameTimeMs`, `cullCpuMs`).
 
 ### `window.game.screenshot()`
 Synchronously renders the current frame and returns a PNG data URL (`data:image/png;base64,...`).

@@ -1,13 +1,13 @@
-// buildPowerPlant.ts — GJ Electricity exterior trim and fenced gas plant yard over hollow control-room shell
+// buildPowerPlant.ts — GJ Electricity exterior trim and merged fenced gas plant yard over hollow shell
 import * as THREE from 'three';
 import { addRoof } from './buildRoofs';
+import { buildMergedMesh, prepGeo } from './geoMerge';
 import type { MaterialLib } from './materialLib';
 import type { BuildingData, TownPlan } from './types';
 
 export function buildPowerPlantMesh(b: BuildingData, plan: TownPlan, mats: MaterialLib): THREE.Group {
   const root = new THREE.Group();
 
-  // 1) GJ Electricity Office Exterior Trim (hollow walls + control room built by buildInteriorMesh)
   const office = new THREE.Group();
   office.position.set(b.x, 0, b.z);
   office.rotation.y = b.rotY;
@@ -24,7 +24,7 @@ export function buildPowerPlantMesh(b: BuildingData, plan: TownPlan, mats: Mater
   office.add(fBand, canopy, sign, step);
   root.add(office);
 
-  // 2) Fenced Gas Plant Yard (open North gate)
+  // Merged fenced gas plant yard (1 draw call for rails/posts, 1 for mesh panels)
   const yd = plan.yard;
   const fH = 2.4;
   const fenceMat = mats.solid('#5d676f', 0.48, 0.65);
@@ -33,25 +33,27 @@ export function buildPowerPlantMesh(b: BuildingData, plan: TownPlan, mats: Mater
   });
   mats.materials.push(meshMat);
 
+  const unitPlane = new THREE.PlaneGeometry(1, 1);
+  const unitBox = new THREE.BoxGeometry(1, 1, 1);
+  const postBase = new THREE.CylinderGeometry(0.06, 0.06, fH, 6);
+  const panelGeos: THREE.BufferGeometry[] = [];
+  const frameGeos: THREE.BufferGeometry[] = [];
+
   const addFenceSeg = (x1: number, z1: number, x2: number, z2: number) => {
     const len = Math.hypot(x2 - x1, z2 - z1);
     const angle = Math.atan2(x2 - x1, z2 - z1);
-    const fg = new THREE.Group();
-    fg.position.set((x1 + x2) / 2, 0, (z1 + z2) / 2);
-    fg.rotation.y = angle;
-    const panel = new THREE.Mesh(new THREE.PlaneGeometry(len, fH - 0.3), meshMat);
-    panel.rotation.y = Math.PI / 2; panel.position.y = fH / 2;
-    const railTop = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, len), fenceMat);
-    railTop.position.y = fH - 0.08;
-    const railMid = railTop.clone(); railMid.position.y = fH * 0.5;
-    fg.add(panel, railTop, railMid);
+    const mx = (x1 + x2) / 2; const mz = (z1 + z2) / 2;
+    const s = Math.sin(angle); const c = Math.cos(angle);
+    panelGeos.push(prepGeo(unitPlane, mx, fH / 2, mz, 0, angle + Math.PI / 2, 0, len, fH - 0.3, 1));
+    frameGeos.push(
+      prepGeo(unitBox, mx, fH - 0.08, mz, 0, angle, 0, 0.08, 0.08, len),
+      prepGeo(unitBox, mx, fH * 0.5, mz, 0, angle, 0, 0.08, 0.08, len),
+    );
     const posts = Math.max(2, Math.floor(len / 3.8));
     for (let i = 0; i <= posts; i++) {
-      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, fH, 6), fenceMat);
-      p.position.set(0, fH / 2, -len / 2 + (len * i) / posts);
-      fg.add(p);
+      const off = -len / 2 + (len * i) / posts;
+      frameGeos.push(prepGeo(postBase, mx + s * off, fH / 2, mz + c * off));
     }
-    root.add(fg);
   };
 
   const gHalf = yd.gateW / 2;
@@ -60,6 +62,12 @@ export function buildPowerPlantMesh(b: BuildingData, plan: TownPlan, mats: Mater
   addFenceSeg(yd.minX, yd.minZ, yd.minX, yd.maxZ);
   addFenceSeg(yd.maxX, yd.minZ, yd.maxX, yd.maxZ);
   addFenceSeg(yd.minX, yd.maxZ, yd.maxX, yd.maxZ);
+  unitPlane.dispose(); unitBox.dispose(); postBase.dispose();
+
+  const framesM = buildMergedMesh(frameGeos, fenceMat);
+  const panelsM = buildMergedMesh(panelGeos, meshMat);
+  if (framesM) root.add(framesM);
+  if (panelsM) root.add(panelsM);
 
   const gateSign = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.72, 0.14), mats.sign('GAS PLANT YARD', '#d49d27', '#1e2226'));
   gateSign.position.set(yd.gateX, 3.1, yd.minZ);
@@ -68,41 +76,55 @@ export function buildPowerPlantMesh(b: BuildingData, plan: TownPlan, mats: Mater
   const postR = postL.clone(); postR.position.x = yd.gateX + gHalf;
   root.add(gateSign, postL, postR);
 
-  [-2.2, 2.2].forEach((ox) => {
-    const boll = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.95, 8), mats.hazard);
-    boll.position.set(yd.gateX + ox, 0.475, yd.minZ - 0.8);
-    root.add(boll);
-  });
+  const bollBase = new THREE.CylinderGeometry(0.14, 0.14, 0.95, 8);
+  const tankBandBase = new THREE.CylinderGeometry(2.94, 2.94, 0.45, 18);
+  const hazardGeos: THREE.BufferGeometry[] = [
+    prepGeo(bollBase, yd.gateX - 2.2, 0.475, yd.minZ - 0.8),
+    prepGeo(bollBase, yd.gateX + 2.2, 0.475, yd.minZ - 0.8),
+    prepGeo(tankBandBase, -61.5, 1.8, 42.5),
+    prepGeo(tankBandBase, -61.5, 1.8, 51.5),
+  ];
+  bollBase.dispose(); tankBandBase.dispose();
+  const hazardM = buildMergedMesh(hazardGeos, mats.hazard);
+  if (hazardM) root.add(hazardM);
 
-  // Twin vertical gas storage tanks
+  // Twin vertical gas storage tanks merged
   const tankMat = mats.solid('#cfd5d9', 0.34, 0.58);
-  [42.5, 51.5].forEach((tz) => {
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.3, 0.5, 18), mats.concrete);
-    base.position.set(-61.5, 0.25, tz);
-    const cyl = new THREE.Mesh(new THREE.CylinderGeometry(2.9, 2.9, 7.2, 20), tankMat);
-    cyl.position.set(-61.5, 4.1, tz); cyl.castShadow = true; cyl.receiveShadow = true;
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(2.9, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), tankMat);
-    dome.scale.set(1, 0.42, 1); dome.position.set(-61.5, 7.7, tz);
-    const bandT = new THREE.Mesh(new THREE.CylinderGeometry(2.94, 2.94, 0.45, 20), mats.hazard);
-    bandT.position.set(-61.5, 1.8, tz);
-    root.add(base, cyl, dome, bandT);
-  });
+  const tankGeos: THREE.BufferGeometry[] = [];
+  const baseGeos: THREE.BufferGeometry[] = [];
+  const tankCyl = new THREE.CylinderGeometry(2.9, 2.9, 7.2, 18);
+  const tankDome = new THREE.SphereGeometry(2.9, 16, 9, 0, Math.PI * 2, 0, Math.PI / 2);
+  const tankBase = new THREE.CylinderGeometry(3.2, 3.3, 0.5, 16);
+  for (const tz of [42.5, 51.5]) {
+    baseGeos.push(prepGeo(tankBase, -61.5, 0.25, tz));
+    tankGeos.push(prepGeo(tankCyl, -61.5, 4.1, tz), prepGeo(tankDome, -61.5, 7.7, tz, 0, 0, 0, 1, 0.42, 1));
+  }
+  tankCyl.dispose(); tankDome.dispose(); tankBase.dispose();
+  const tanksM = buildMergedMesh(tankGeos, tankMat, true, true);
+  if (tanksM) root.add(tanksM);
 
-  // Manifold pipes, turbine shed & exhaust stack
-  const pipeA = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 9.2, 10), mats.solid('#d49e2a', 0.4, 0.65));
-  pipeA.rotation.x = Math.PI / 2; pipeA.position.set(-61.5, 4.6, 47);
-  const pipeB = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 9.0, 10), mats.solid('#d49e2a', 0.4, 0.65));
-  pipeB.rotation.z = Math.PI / 2; pipeB.position.set(-57, 4.6, 44.5);
+  // Stack merged with tank concrete bases
+  const stackGeo = new THREE.CylinderGeometry(0.82, 1.25, 19.5, 14);
+  baseGeos.push(prepGeo(stackGeo, -50.5, 9.75, 53.5));
+  stackGeo.dispose();
+  const concM = buildMergedMesh(baseGeos, mats.concrete, true, true);
+  if (concM) root.add(concM);
+
+  // Manifold pipes, turbine shed & beacon
+  const pipeGeos = [
+    prepGeo(new THREE.CylinderGeometry(0.22, 0.22, 9.2, 9), -61.5, 4.6, 47, Math.PI / 2, 0, 0),
+    prepGeo(new THREE.CylinderGeometry(0.22, 0.22, 9.0, 9), -57, 4.6, 44.5, 0, 0, Math.PI / 2),
+  ];
+  const pipesM = buildMergedMesh(pipeGeos, mats.solid('#d49e2a', 0.4, 0.65));
+  if (pipesM) root.add(pipesM);
   const shed = new THREE.Mesh(new THREE.BoxGeometry(6.8, 4.6, 7.6), mats.wall('panel', '#69737b'));
   shed.position.set(-51, 2.3, 44); shed.castShadow = true;
   const shedRoof = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.35, 8.0), mats.darkMetal);
   shedRoof.position.set(-51, 4.7, 44);
-  const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 1.25, 19.5, 14), mats.concrete);
-  stack.position.set(-50.5, 9.75, 53.5); stack.castShadow = true;
-  const stackBand = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.94, 1.8, 14), mats.solid('#b83e32', 0.6, 0.1));
+  const stackBand = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.94, 1.8, 12), mats.solid('#b83e32', 0.6, 0.1));
   stackBand.position.set(-50.5, 17.5, 53.5);
   const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), mats.beacon);
   beacon.position.set(-50.5, 19.9, 53.5);
-  root.add(pipeA, pipeB, shed, shedRoof, stack, stackBand, beacon);
+  root.add(shed, shedRoof, stackBand, beacon);
   return root;
 }
