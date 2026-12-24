@@ -1,0 +1,60 @@
+// townLayout.ts — Deterministic seeded generator for all 22 buildings, roads, square, park, and colliders
+import { createRng } from './rng';
+import { CIVIC_BUILDINGS, HOME_SLOTS, HOME_TEMPLATES } from './buildingCatalog';
+import {
+  HOME_ACCENTS, HOME_DOORS, HOME_ROOFS, HOME_TRIMS, HOME_WALL_BRICK, HOME_WALL_PLASTER,
+  PARK_BOUNDS, SQUARE_BOUNDS, SPAWN_POINT, TOWN_ROADS, WORLD_BOUNDS, YARD_BOUNDS,
+} from './townConfig';
+import { populateTownExtras } from './townExtras';
+import { makeBuildingEntry } from './townFacing';
+import type { BuildingData, ColliderBox, TownPlan } from './types';
+
+export function generateTown(seed: number): TownPlan {
+  const rng = createRng(seed);
+  const buildings: BuildingData[] = [];
+  const collidersBox: ColliderBox[] = [];
+
+  for (const spec of CIVIC_BUILDINGS) {
+    const b = makeBuildingEntry(
+      spec.id, spec.name, spec.category, spec.kind,
+      spec.x, spec.z, spec.w, spec.d, spec.facing,
+      spec.floors, spec.floorHeight, spec.roofType, spec.wallStyle, 0,
+      { wall: spec.wall, trim: spec.trim, roof: spec.roof, door: spec.door, accent: spec.accent },
+      rng.int(1, 999999),
+    );
+    buildings.push(b);
+    collidersBox.push({ id: b.id, kind: 'building', minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ });
+  }
+
+  const slotOrder = rng.shuffle(HOME_SLOTS.map((_, i) => i));
+  HOME_TEMPLATES.forEach((tpl, i) => {
+    const slot = HOME_SLOTS[slotOrder[i]];
+    const w = Math.min(tpl.w, slot.maxW);
+    const d = Math.min(tpl.d, slot.maxD);
+    const wall = tpl.wallStyle === 'brick' ? rng.pick(HOME_WALL_BRICK) : rng.pick(HOME_WALL_PLASTER);
+    const jitter = slot.facing === 'E' || slot.facing === 'W' ? rng.range(-0.8, 0.8) : rng.range(-1.0, 1.0);
+    const x = slot.facing === 'E' || slot.facing === 'W' ? slot.x : slot.x + jitter;
+    const z = slot.facing === 'E' || slot.facing === 'W' ? slot.z + jitter : slot.z;
+    const b = makeBuildingEntry(
+      tpl.id, tpl.name, 'home', tpl.kind, x, z, w, d, slot.facing,
+      tpl.floors, tpl.floorHeight, rng.chance(0.3) && tpl.floors > 1 ? 'hip' : tpl.roofType,
+      tpl.wallStyle, tpl.residentCapacity,
+      {
+        wall, trim: rng.pick(HOME_TRIMS), roof: rng.pick(HOME_ROOFS),
+        door: rng.pick(HOME_DOORS), accent: rng.pick(HOME_ACCENTS),
+      },
+      rng.int(1, 999999),
+    );
+    buildings.push(b);
+    collidersBox.push({ id: b.id, kind: 'building', minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ });
+  });
+
+  const plan: TownPlan = {
+    seed, bounds: { ...WORLD_BOUNDS }, roads: TOWN_ROADS,
+    square: { ...SQUARE_BOUNDS }, park: { ...PARK_BOUNDS }, yard: { ...YARD_BOUNDS },
+    spawn: { ...SPAWN_POINT }, buildings, trees: [], lamps: [], benches: [], flowers: [],
+    collidersBox, collidersCircle: [],
+  };
+  populateTownExtras(plan, rng);
+  return plan;
+}
