@@ -1,6 +1,6 @@
 {
   "name": "Vij Town",
-  "description": "Walkable 3D small town simulator (v0.1.4) with 22 enterable buildings, Render Engine v1.0 culling and instancing, fullscreen landscape mode, day/night cycle, and mobile multi-touch controls.",
+  "description": "Walkable 3D small town simulator (v0.1.5) with 22 enterable buildings, 30 persistent autonomous citizens (NPC Engine 1.0), Render Engine v1.0, fullscreen landscape mode, day/night cycle, and mobile multi-touch controls.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.5 — 2026-12-24
+- Added **NPC Engine 1.0 (NPE 1.0)** with **30 persistent autonomous citizens** (`npcTypes.ts`, `npcRoster.ts`, `npcBrain.ts`, `npcNavigation.ts`, `npcSocial.ts`, `npcSimulation.ts`, `npcModel.ts`, `npcRenderer.ts`, `NpcInspector.tsx`, `engineHud.ts`).
+- Each citizen has a unique seeded identity, name, age, personality, home (across the 14 homes), occupation & workplace (matching Vij Mart, Vij Bank, School, Hospital, Vijtech, Vij Capital, Vij Industries, GJ Electricity, plus students/retirees), money, personal stats, and persistent family/coworker/friend relationships.
+- Implemented lightweight Utility AI decision brain (`npcBrain.ts`) managing hunger, energy, happiness, social needs, work shifts, wages, shopping, resting, eating, leisure, and event reactions independently of rendering visibility.
+- Implemented staggered round-robin AI updates (5 citizens/tick) with capped grid pathfinding (`pathfinder.ts`), obstacle-aware movement, and real building entry/exit transitions so citizens live across both exterior and interior spaces.
+- Added proximity social recognition (`npcSocial.ts`) that boosts social/happiness needs, triggers brief face-to-face greeting animations, and upgrades persistent mutual relationships (`acquaintance` → `friend` → `close_friend`).
+- Built lightweight shared-geometry articulated 3D character rigs (`npcModel.ts`) with distance-based animation LOD (full stride/wave under 38 m, simplified legs under 75 m, transform-only beyond), frustum and interior-visibility culling (`npcRenderer.ts`), outdoor citizen dots on the 2D minimap, and tap-to-inspect citizen profile cards (`NpcInspector.tsx`).
+- Extended `window.game` headless API with `npcs()`, `npc(id)`, and `npcStats()`, plus `citizens` count in `observe()`, while preserving all existing methods.
+- Synced version to `0.1.5` across `version.ts`, `package.json`, `metadata.json`, `index.html`, `AI-PLAY.md`, `hh3_architecture.md`, and `changelog.md`.
+
 ## 0.1.4 — 2026-12-24
 - Added **Render Engine v1.0** modular optimization system (`renderEngine.ts`, `frustumCullingManager.ts`, `occlusionCullingManager.ts`, `instancedRenderingManager.ts`, `renderStats.ts`, `RenderDebugOverlay.tsx`).
 - Implemented custom 6-plane frustum culling (`FrustumCullingManager`) with spatial 2D grid bucketing, reusable zero-GC math/bounds volumes, camera-motion dirty checks, dynamic object support, and immediate reveal on entering view.

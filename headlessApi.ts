@@ -22,6 +22,9 @@ declare global {
       step(seconds: number): Record<string, unknown>;
       check(): Record<string, unknown>;
       renderStats(): Record<string, unknown>;
+      npcs(): Array<Record<string, unknown>>;
+      npc(id: string): Record<string, unknown> | null;
+      npcStats(): Record<string, unknown>;
       screenshot(): string;
     };
   }
@@ -57,6 +60,7 @@ export function attachHeadlessApi(engine: TownEngine): () => void {
       .sort((a, b) => a.dist - b.dist).slice(0, 5);
     return {
       version: APP_VERSION, seed: engine.plan.seed,
+      citizens: engine.npcSim.metrics.totalNpcs,
       time: { seconds: Number(engine.timeSeconds.toFixed(2)), formatted: hud.timeText, phase: hud.phase, day: hud.day, speed: hud.speed, paused: hud.paused },
       player: { x: Number(p.x.toFixed(2)), y: Number(p.y.toFixed(2)), z: Number(p.z.toFixed(2)), floor: p.floor, yaw: Number(p.yaw.toFixed(3)), pitch: Number(p.pitch.toFixed(3)) },
       insideBuilding: hud.insideRoom,
@@ -124,6 +128,9 @@ export function attachHeadlessApi(engine: TownEngine): () => void {
     step: (seconds: number) => { engine.advanceTime(seconds); return observe(); },
     check: () => { ensureNav(); return runTownCheck(engine.plan, nav, runtimeErrors, engine.interior); },
     renderStats: () => ({ ...engine.renderEngine.getStats() }),
+    npcs: () => engine.npcSim.listSummaries(),
+    npc: (id: string) => { const s = engine.npcSim.getSnapshot(id); return s ? { ...s } : null; },
+    npcStats: () => ({ ...engine.npcSim.metrics, renderedNpcs: engine.npcRenderer.visibleCount }),
     screenshot: () => engine.screenshot(),
   };
 

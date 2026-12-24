@@ -18,6 +18,7 @@ export function drawMinimap(
   px: number,
   pz: number,
   yaw: number,
+  npcs?: Array<{ x: number; z: number; locationKind: 'exterior' | 'interior' }>,
 ): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
@@ -77,6 +78,16 @@ export function drawMinimap(
     ctx.fillRect(mx(bl.minX), mz(bl.minZ), (bl.maxX - bl.minX) * scale, (bl.maxZ - bl.minZ) * scale);
     ctx.fillStyle = '#f8f5ec';
     ctx.fillRect(mx(bl.door.x) - 1.2, mz(bl.door.z) - 1.2, 2.4, 2.4);
+  }
+
+  // Outdoor citizens
+  if (npcs) {
+    ctx.fillStyle = '#7ad4c8';
+    for (let i = 0; i < npcs.length; i++) {
+      const n = npcs[i];
+      if (n.locationKind !== 'exterior') continue;
+      ctx.fillRect(mx(n.x) - 1.2, mz(n.z) - 1.2, 2.4, 2.4);
+    }
   }
 
   // Player heading wedge + marker

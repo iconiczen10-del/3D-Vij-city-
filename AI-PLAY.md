@@ -1,4 +1,4 @@
-# AI-PLAY.md — Vij Town (v0.1.4)
+# AI-PLAY.md — Vij Town (v0.1.5)
 
 Guide for automated testers and AI agents exploring **Vij Town** in headless mode.
 
@@ -17,8 +17,9 @@ Headless mode automatically bypasses the "Tap to play" fullscreen start screen s
 
 ### `window.game.observe()`
 Returns plain JSON describing the current state:
-- `version`: `"0.1.4"`
+- `version`: `"0.1.5"`
 - `seed`: active town seed
+- `citizens`: `30` persistent citizens
 - `time`: `{ seconds, formatted, phase, day, speed, paused }`
 - `player`: `{ x, y, z, floor, yaw, pitch }` (first-person SimGod, eye height `1.66 m` above `y`)
 - `insideBuilding`: `null` outdoors, or `{ buildingId, buildingName, roomName, roomId, floor, lightOn }`
@@ -58,6 +59,9 @@ Verifies:
 
 ### `window.game.renderStats()`
 Returns live **Render Engine v1.0** telemetry (`totalObjects`, `visibleObjects`, `frustumCulled`, `occlusionCulled`, `interiorCulled`, `drawCalls`, `instancedMeshCount`, `instanceCount`, `triangles`, `fps`, `frameTimeMs`, `cullCpuMs`).
+
+### `window.game.npcs()` / `window.game.npc(id)` / `window.game.npcStats()`
+Inspects the **30 persistent autonomous citizens** (`npcs()` returns summaries, `npc(id)` returns full snapshot with needs and top relationships, `npcStats()` returns live simulation and rendered counts).
 
 ### `window.game.screenshot()`
 Synchronously renders the current frame and returns a PNG data URL (`data:image/png;base64,...`).

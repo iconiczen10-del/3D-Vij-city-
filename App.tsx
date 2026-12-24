@@ -6,6 +6,7 @@ import { ContextLostNotice, HudBottomCenter } from './HudOverlays';
 import { HudTopBar } from './HudTopBar';
 import { Joystick } from './Joystick';
 import { drawMinimap } from './minimap';
+import { NpcInspector } from './NpcInspector';
 import { applyLookDelta } from './playerController';
 import { RenderDebugOverlay } from './RenderDebugOverlay';
 import { FullscreenRestoreButton, requestFullscreenLandscape, RotateOverlay, StartOverlay } from './StartOverlay';
@@ -64,7 +65,7 @@ export default function App() {
     const timer = window.setInterval(() => {
       const snap = engine.getHud();
       setHud(snap);
-      if (mapRef.current) drawMinimap(mapRef.current, engine.plan, snap.playerX, snap.playerZ, snap.yaw);
+      if (mapRef.current) drawMinimap(mapRef.current, engine.plan, snap.playerX, snap.playerZ, snap.yaw, engine.npcSim.npcs);
     }, 150);
     return () => {
       window.clearInterval(timer);
@@ -88,7 +89,7 @@ export default function App() {
   };
   const onLookMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const lp = lookPtr.current; if (!lp || lp.id !== e.pointerId) return;
-    const dx = e.clientX - lp.x; const dy = e.clientY - lp.y;
+    const dx = e.clientX - lp.x, dy = e.clientY - lp.y;
     lp.moved += Math.hypot(dx, dy);
     if (engineRef.current) applyLookDelta(engineRef.current.player, dx, dy);
     lp.x = e.clientX; lp.y = e.clientY;
@@ -96,10 +97,8 @@ export default function App() {
   const onLookEnd = (e: React.PointerEvent<HTMLDivElement>) => {
     const lp = lookPtr.current; if (!lp || lp.id !== e.pointerId) return;
     lookPtr.current = null;
-    if (lp.moved < 9 && engineRef.current) {
-      const nx = (e.clientX / window.innerWidth) * 2 - 1;
-      const ny = -(e.clientY / window.innerHeight) * 2 + 1;
-      if (engineRef.current.tapAt(nx, ny)) setHud(engineRef.current.getHud());
+    if (lp.moved < 9 && engineRef.current?.tapAt((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1)) {
+      setHud(engineRef.current.getHud());
     }
   };
 
@@ -114,6 +113,7 @@ export default function App() {
               <canvas ref={mapRef} width={116} height={96} aria-label="Town minimap" className="rounded-lg border border-white/20 bg-[#1c2520] shadow-md" />
               <span className="px-0.5 text-[11px] font-medium tracking-wide text-white/85 drop-shadow">{APP_NAME}</span>
               <RenderDebugOverlay visible={renderDebug} stats={hud.renderStats} />
+              <NpcInspector npc={hud.selectedNpc ?? null} onClose={() => { engineRef.current?.clearSelectedNpc(); if (engineRef.current) setHud(engineRef.current.getHud()); }} />
             </div>
             <div className="flex flex-col items-end gap-1.5">
               <HudTopBar
