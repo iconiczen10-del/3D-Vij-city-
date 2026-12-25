@@ -1,4 +1,4 @@
-<!-- hh3_architecture.md — Development architecture specification and flat-root module map for Vij Town (v0.1.8) -->
+<!-- hh3_architecture.md — Development architecture specification and flat-root module map for Vij Town (v0.2.1) -->
 # HH3 ARCHITECTURE — Version 1.0
 
 Internal development documentation only. Do not expose HH3 terminology, rules, or methodology details in end-user UI, help screens, about pages, logs, or error messages.
@@ -42,7 +42,7 @@ The application must run without external network access.
 
 ---
 
-## Vij Town Project Architecture (`v0.1.8`)
+## Vij Town Project Architecture (`v0.2.1`)
 
 ### Entry, UI & Viewport
 - `index.html` — HTML entry point, viewport meta, safe-area config (exempt from 150-line cap).
@@ -59,7 +59,7 @@ The application must run without external network access.
 - `minimap.ts` — 2D Canvas live town minimap renderer with outdoor citizen dots.
 
 ### Core Config, State & Town Generation
-- `version.ts` — Single source of truth (`APP_NAME`, `APP_VERSION = '0.1.8'`, `DAY_DURATION_SECONDS`, `DEFAULT_SEED`).
+- `version.ts` — Single source of truth (`APP_NAME`, `APP_VERSION = '0.2.1'`, `DAY_DURATION_SECONDS`, `DEFAULT_SEED`).
 - `types.ts` — Shared TypeScript interfaces for town layout, buildings, colliders, and HUD snapshots.
 - `rng.ts` — Seeded deterministic PRNG.
 - `townConfig.ts` — Road grid, square, park, and yard layout constants.
@@ -88,6 +88,10 @@ The application must run without external network access.
 - `npcBrain.ts`, `npcSocial.ts`, `npcPanic.ts` — Utility AI decision brain, need progression, proximity chats, panic fleeing, and collapse eviction.
 - `npcNavigation.ts`, `npcSimulation.ts` — Pathfinder-backed travel, building entry/exit, staggered AI ticks, and simulation metrics.
 - `npcModel.ts`, `npcRenderer.ts` — Shared-geometry articulated 3D citizen rigs, animation LOD, frustum/interior culling bridge, and tap raycasting.
+- `supplyTypes.ts`, `supplyAnchors.ts`, `supplyWorkers.ts`, `supplySteps.ts`, `supplyChain.ts` — Data-driven Food Pack supply chain linking Vij Industries and Vij Mart with shift/need/rain/panic/collapse guardrails, 4-hour raw supplier orders, exact conservation checks, and insolvency chaos.
+- `supplyVisuals.ts`, `SupplyPanel.tsx` — 3D gate/workbench/dock/carried crates, dynamic Mart shelf fill, and compact top-bar Supply popover.
+- `calendarSystem.ts`, `weatherSystem.ts`, `weatherVisuals.ts`, `CalendarWeatherPanels.tsx` — 40-day seasonal calendar, deterministic temperate weather, rain/clouds/puddles/lightning, and Calendar/Weather/SimGod popovers.
+- `livedInWorld.ts`, `townLife.ts`, `trafficSystem.ts`, `townAudio.ts` — Soft painted shadows, street clutter, home wealth details, birds, stray pets, smoke, falling leaves, road traffic with bus stops, and procedural spatial soundscape.
 
 ### Breakable Engine v1.0 (Destruction, Debris, Audio & Collapses)
 - `breakableTypes.ts`, `breakableAudio.ts` — Tool/target/event contracts, debris palettes, and procedural local Web Audio impact/collapse synthesizer.

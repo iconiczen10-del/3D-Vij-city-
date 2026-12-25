@@ -88,4 +88,5 @@ export interface HudSnapshot {
   renderStats?: RenderStatsSnapshot;
   date?: import('./calendarSystem').CalendarSnapshot;
   weather?: import('./weatherSystem').WeatherSnapshot;
+  supply?: import('./supplyTypes').SupplySnapshot;
 }

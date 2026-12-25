@@ -1,5 +1,6 @@
 // npcSocial.ts — Staggered proximity recognition, citizen conversations, and persistent relationship growth
 import type { NpcAgent, NpcRelation, NpcRelationKind } from './npcTypes';
+import { hasActiveSupplyTask } from './supplyWorkers';
 
 function upgradeKind(current: NpcRelationKind, strength: number): NpcRelationKind {
   if (current === 'family') return 'family';
@@ -33,10 +34,10 @@ export function runSocialPass(npcs: NpcAgent[], gameHoursDelta: number): void {
 
   for (let i = 0; i < npcs.length; i++) {
     const a = npcs[i];
-    if (a.activity === 'sleep' || a.activity === 'work' || a.socialCooldown > 0) continue;
+    if (a.activity === 'sleep' || a.activity === 'work' || a.socialCooldown > 0 || hasActiveSupplyTask(a)) continue;
     for (let j = i + 1; j < npcs.length; j++) {
       const b = npcs[j];
-      if (b.activity === 'sleep' || b.activity === 'work' || b.socialCooldown > 0) continue;
+      if (b.activity === 'sleep' || b.activity === 'work' || b.socialCooldown > 0 || hasActiveSupplyTask(b)) continue;
       if (a.locationKind !== b.locationKind || a.buildingId !== b.buildingId || a.floor !== b.floor) continue;
       const dx = b.x - a.x;
       const dz = b.z - a.z;

@@ -21,6 +21,16 @@ function finishArrival(npc: NpcAgent): boolean {
   return true;
 }
 
+function isInsideBuildingFootprint(b: BuildingData, wx: number, wz: number, pad = 1.0): boolean {
+  const dx = wx - b.x;
+  const dz = wz - b.z;
+  const c = Math.cos(b.rotY);
+  const s = Math.sin(b.rotY);
+  const lx = dx * c - dz * s;
+  const lz = dx * s + dz * c;
+  return Math.abs(lx) <= b.w * 0.5 * pad && Math.abs(lz) <= b.d * 0.5 * pad;
+}
+
 /** Advances a citizen along 3D waypoints, climbing stairs and toggling interior/exterior at doorways. */
 export function stepNpcMovement(
   npc: NpcAgent,
@@ -58,13 +68,15 @@ export function stepNpcMovement(
       npc.walkPhase += remaining * 5.2;
       remaining = 0;
     }
-    if (destB && !destB.collapsed) {
-      const inDest = Math.abs(npc.x - destB.x) < destB.w * 0.5 && Math.abs(npc.z - destB.z) < destB.d * 0.5;
-      if (inDest && npc.locationKind === 'exterior') { npc.locationKind = 'interior'; npc.buildingId = destB.id; }
-    } else if (npc.locationKind === 'interior' && npc.buildingId) {
+    if (npc.locationKind === 'interior' && npc.buildingId) {
       const curB = buildingMap.get(npc.buildingId);
-      if (curB && (Math.abs(npc.x - curB.x) > curB.w * 0.52 || Math.abs(npc.z - curB.z) > curB.d * 0.52)) {
+      if (curB && !isInsideBuildingFootprint(curB, npc.x, npc.z, 1.04)) {
         npc.locationKind = 'exterior'; npc.buildingId = null; npc.y = 0; npc.floor = 0;
+      }
+    }
+    if (destB && !destB.collapsed && npc.locationKind === 'exterior') {
+      if (isInsideBuildingFootprint(destB, npc.x, npc.z, 1.0)) {
+        npc.locationKind = 'interior'; npc.buildingId = destB.id;
       }
     }
   }

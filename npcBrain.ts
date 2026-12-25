@@ -36,6 +36,7 @@ export function applyNeedDrift(npc: NpcAgent, gameHours: number): void {
   if (gameHours <= 0) return;
   const n = npc.needs;
   const a = npc.activity;
+  if (a !== 'eat') npc.mealCounted = false;
 
   if (a === 'sleep') {
     n.energy = clamp100(n.energy + gameHours * 13.5);
@@ -46,8 +47,9 @@ export function applyNeedDrift(npc: NpcAgent, gameHours: number): void {
     n.hunger = clamp100(n.hunger - gameHours * 46);
     n.energy = clamp100(n.energy + gameHours * 3.0);
     n.happiness = clamp100(n.happiness + gameHours * 6.0);
-    if (n.hunger < 15) { npc.stats.mealsEaten++; npc.lastEvent = 'Enjoyed a meal'; }
+    if (n.hunger < 15 && !npc.mealCounted) { npc.mealCounted = true; npc.stats.mealsEaten++; npc.lastEvent = 'Enjoyed a meal'; }
   } else if (a === 'work') {
+    npc.mealCounted = false;
     n.energy = clamp100(n.energy - gameHours * 4.8);
     n.hunger = clamp100(n.hunger + gameHours * 5.2);
     n.social = clamp100(n.social - gameHours * 1.6);
@@ -87,6 +89,7 @@ export function applyNeedDrift(npc: NpcAgent, gameHours: number): void {
     n.happiness = clamp100(n.happiness - gameHours * (a === 'flee' ? 18.0 : 4.0));
     n.social = clamp100(n.social - gameHours * 3.0);
   } else {
+    npc.mealCounted = false;
     n.energy = clamp100(n.energy - gameHours * 3.4);
     n.hunger = clamp100(n.hunger + gameHours * 4.0);
     n.social = clamp100(n.social - gameHours * 2.4);
@@ -170,7 +173,6 @@ export function chooseNextDecision(npc: NpcAgent, hour: number, ctx?: DecisionCo
   for (let i = 1; i < candidates.length; i++) {
     if (candidates[i].score > best.score) best = candidates[i];
   }
-  if (best.d.activity === 'shop' && npc.money >= 25) npc.money -= 25;
   npc.decisionsMade++;
   return best.d;
 }

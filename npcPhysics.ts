@@ -112,10 +112,10 @@ export function resolveNpcPhysics(
     overlaps = 0;
     for (let i = 0; i < npcs.length; i++) {
       const a = npcs[i];
-      if (a.pose === 'sleep' || a.pose === 'sit') continue;
+      if (a.isMoving || a.pose === 'sleep' || a.pose === 'sit') continue;
       for (let j = i + 1; j < npcs.length; j++) {
         const b = npcs[j];
-        if (a.floor !== b.floor || b.pose === 'sleep' || b.pose === 'sit') continue;
+        if (b.isMoving || a.floor !== b.floor || b.pose === 'sleep' || b.pose === 'sit') continue;
         if (a.locationKind !== b.locationKind) continue;
         const rSum = (a.radius ?? NPC_RADIUS) + (b.radius ?? NPC_RADIUS);
         const dx = b.x - a.x;

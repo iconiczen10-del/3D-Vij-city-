@@ -19,6 +19,7 @@ declare global {
       observe(): Record<string, unknown>;
       date(): Record<string, unknown>;
       weather(): Record<string, unknown>;
+      supply(): Record<string, unknown>;
       setSpeed(speed: number): Record<string, unknown>;
       skipDays(days: number): Record<string, unknown>;
       setWeather(condition: string | null): Record<string, unknown>;
@@ -131,7 +132,7 @@ export function attachHeadlessApi(engine: TownEngine): () => void {
         rooms: b.interiorData?.rooms.map((r) => ({ id: r.id, name: r.name, floor: r.floor, lightOn: r.lightOn })) ?? [],
         door: { x: Number(b.door.x.toFixed(2)), z: Number(b.door.z.toFixed(2)) },
       })),
-      possibleActions: ['date', 'weather', 'setSpeed', 'skipDays', 'setWeather', 'walkTo', 'enter', 'exit', 'openDoor', 'closeDoor', 'switchLight', 'step', 'check', 'screenshot'],
+      possibleActions: ['date', 'weather', 'supply', 'setSpeed', 'skipDays', 'setWeather', 'walkTo', 'enter', 'exit', 'openDoor', 'closeDoor', 'switchLight', 'step', 'check', 'screenshot'],
     };
   };
 
@@ -185,6 +186,7 @@ export function attachHeadlessApi(engine: TownEngine): () => void {
     observe,
     date: getDateObj,
     weather: getWeatherObj,
+    supply: () => engine.npcSim.supply.snapshot(engine.timeSeconds) as unknown as Record<string, unknown>,
     setSpeed: (s: number) => {
       engine.setSpeed(s);
       return { ok: true, speed: engine.speed, paused: engine.paused };

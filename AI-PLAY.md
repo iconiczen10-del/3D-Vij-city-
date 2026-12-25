@@ -1,4 +1,4 @@
-# AI-PLAY.md — Vij Town (v0.1.8)
+# AI-PLAY.md — Vij Town (v0.2.1)
 
 Guide for automated testers and AI agents exploring **Vij Town** in headless mode.
 
@@ -17,7 +17,7 @@ Headless mode automatically bypasses the "Tap to play" fullscreen start screen s
 
 ### `window.game.observe()`
 Returns plain JSON describing the current state:
-- `version`: `"0.1.8"`
+- `version`: `"0.2.1"`
 - `seed`: active town seed
 - `citizens`: `30` persistent citizens
 - `time`: `{ seconds, formatted, phase, day, speed, paused }`
@@ -65,6 +65,9 @@ Inspects the **30 persistent autonomous citizens** (`npcs()` returns summaries, 
 
 ### `window.game.setTool(mode)` / `window.game.breakAt(x, z, radius?, dmg?)` / `window.game.damageBuilding(id, amount?)` / `window.game.breakableStats()`
 Controls **Breakable Engine v1.0** (`mode`: `"hand" | "hammer" | "force"`), fires shockwave blasts, damages or collapses buildings into rubble (including **GJ Electricity** blackout), and returns live stats (`tool`, `powerOnline`, `totalTargets`, `brokenCount`, `damagedBuildings`, `collapsedBuildings`, `activeDebris`, `activeDust`, `debrisRecycled`, `blackoutTriggered`).
+
+### `window.game.supply()` / `date()` / `weather()` / `skipDays(days)` / `setSpeed(speed)` / `setWeather(condition)`
+Returns the live Food Pack supply chain snapshot (shelf/dock/raw/finished/in-transit stock, Mart & Industries accounts, debt, chaos status, open order, worker tasks, and conservation checks), calendar snapshot, weather snapshot, and deterministic time/weather controls.
 
 ### `window.game.screenshot()`
 Synchronously renders the current frame and returns a PNG data URL (`data:image/png;base64,...`).

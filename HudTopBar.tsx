@@ -1,7 +1,8 @@
 // HudTopBar.tsx — Compact top-right date/time, weather pill, speed controls (Pause/1x/5x/20x/50x), Calendar, Weather/SimGod, and Settings popovers
 import React, { useState } from 'react';
-import { CalendarDays, Pause, Play, RotateCw, Settings2, Volume2, VolumeX } from 'lucide-react';
+import { CalendarDays, Package, Pause, Play, RotateCw, Settings2, Volume2, VolumeX } from 'lucide-react';
 import { CalendarPanel, WeatherGlyph, WeatherPanel } from './CalendarWeatherPanels';
+import { SupplyPanel } from './SupplyPanel';
 import type { AudioSettings } from './townAudio';
 import type { HudSnapshot, QualityLevel } from './types';
 import { APP_NAME, APP_VERSION, SPEED_OPTIONS } from './version';
@@ -15,7 +16,7 @@ interface HudTopBarProps {
   onQuality(q: QualityLevel): void; onRegenerate(seed: number): void;
   onForceWeather(c: WeatherCondition | null): void;
 }
-type PopoverMode = 'none' | 'calendar' | 'weather' | 'audio' | 'settings';
+type PopoverMode = 'none' | 'calendar' | 'weather' | 'supply' | 'audio' | 'settings';
 const QUALITIES: QualityLevel[] = ['low', 'medium', 'high'];
 
 export const HudTopBar: React.FC<HudTopBarProps> = ({
@@ -99,6 +100,23 @@ export const HudTopBar: React.FC<HudTopBarProps> = ({
         <span className="hidden sm:inline ml-0.5 font-mono text-[10px] text-white/75 tabular-nums whitespace-nowrap">
           {hud.fps} FPS
         </span>
+        {hud.supply && (
+          <button
+            type="button"
+            onClick={() => toggle('supply')}
+            aria-label="Open supply chain panel"
+            className={`relative flex h-6 items-center gap-1 rounded border px-1.5 text-[10px] font-medium transition-colors ${
+              popover === 'supply'
+                ? 'border-[#e6c478]/60 bg-[#e6c478]/25 text-[#e6c478]'
+                : (hud.supply.chaosActive || hud.supply.collapsedHold)
+                  ? 'border-[#f08b78]/60 bg-[#3a1d1a]/80 text-[#f9c6bc]'
+                  : 'border-white/15 bg-white/10 hover:bg-white/20'
+            }`}
+          >
+            <Package className="h-3 w-3 shrink-0" />
+            <span className="font-mono tabular-nums">{hud.supply.martShelfStock}</span>
+          </button>
+        )}
         <button
           type="button"
           onClick={() => toggle('audio')}
@@ -125,6 +143,7 @@ export const HudTopBar: React.FC<HudTopBarProps> = ({
       {popover === 'weather' && hud.weather && (
         <WeatherPanel weather={hud.weather} onForceWeather={onForceWeather} />
       )}
+      {popover === 'supply' && hud.supply && <SupplyPanel supply={hud.supply} />}
       {popover === 'audio' && (
         <div className="w-60 rounded-lg border border-white/15 bg-[#12181d]/94 p-3 text-xs text-[#f2eee4] shadow-xl">
           <div className="mb-2.5 flex items-center justify-between border-b border-white/10 pb-2">

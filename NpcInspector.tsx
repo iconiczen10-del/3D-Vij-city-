@@ -45,6 +45,18 @@ export const NpcInspector: React.FC<NpcInspectorProps> = ({ npc, onClose }) => {
           <span className="text-white/60">Doing</span>
           <span className="capitalize text-[#e6c478]">{npc.activity === 'sit_bench' ? 'Sitting on bench' : npc.activity === 'park_walk' ? 'Park walk' : npc.activity === 'jog' ? 'Jogging' : npc.activity === 'stumble' ? 'Stumbled' : npc.activity}</span>
         </div>
+        {npc.taskLabel && (
+          <div className="flex justify-between gap-2">
+            <span className="text-white/60">Task</span>
+            <span className="truncate text-[#95d0a1]">{npc.taskLabel}</span>
+          </div>
+        )}
+        {npc.taskStep && (
+          <div className="flex justify-between gap-2">
+            <span className="text-white/60">Step</span>
+            <span className="truncate text-white/90">{npc.taskStep}{npc.taskCarried ? ` (${npc.taskCarried})` : ''}</span>
+          </div>
+        )}
         <div className="flex justify-between gap-2">
           <span className="text-white/60">Location</span>
           <span className="truncate">{npc.locationLabel}</span>

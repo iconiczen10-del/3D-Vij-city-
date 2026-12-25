@@ -4,9 +4,10 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
-export default defineConfig(() => {
+export default defineConfig(({command}) => {
   return {
-    base: '/',
+    // Required for GitHub Pages. Do not remove or change.
+    base: command === 'build' ? '/3D-Vij-city-/' : '/',
     plugins: [
       react(),
       tailwindcss(),

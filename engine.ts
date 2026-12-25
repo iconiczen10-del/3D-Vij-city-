@@ -16,6 +16,8 @@ import { createNpcSimulation, type NpcSimulation } from './npcSimulation';
 import { createPlayer, EYE_HEIGHT, stepPlayer, type PlayerState } from './playerController';
 import { RenderEngine } from './renderEngine';
 import { createSkySystem } from './skySystem';
+import { resolveSupplyAnchors } from './supplyAnchors';
+import { createSupplyVisuals, type SupplyVisuals } from './supplyVisuals';
 import { createTownAudio, type AudioSettings } from './townAudio';
 import { isOnRoadOrSidewalk, SQUARE_BOUNDS } from './townConfig';
 import { generateTown } from './townLayout';
@@ -68,6 +70,7 @@ export function createTownEngine(
   let builtWorld: BuiltWorld | null = null;
   let livedIn: LivedInWorld | null = null;
   let traffic: TrafficSystem | null = null;
+  let supplyVisuals: SupplyVisuals | null = null;
   let inspectedLabel: string | null = null; let inspectTimer = 0; let selectedNpcId: string | null = null;
   let timeSeconds = START_TIME_SECONDS;
   let elapsedSec = 0; let speed = 1; let paused = false; let orientationPaused = false;
@@ -112,6 +115,7 @@ export function createTownEngine(
     interior.dispose(); npcRenderer.dispose(); breakable?.dispose();
     livedIn?.dispose(); livedIn = null;
     traffic?.dispose(); traffic = null;
+    supplyVisuals?.dispose(); supplyVisuals = null;
     selectedNpcId = null; inspectedLabel = null; inspectTimer = 0;
     lastSeason = ''; lastActiveBId = '';
     plan = generateTown(seed); player = createPlayer(plan);
@@ -124,6 +128,7 @@ export function createTownEngine(
     livedIn = buildLivedInWorld(plan, mats, worldGroup, npcSim.npcs);
     townLife.rebuild(livedIn.wirePerches, livedIn.chimneyTops);
     traffic = createTrafficSystem(scene, quality, livedIn.busStops, mats);
+    supplyVisuals = createSupplyVisuals(scene, resolveSupplyAnchors(plan));
     breakable = createBreakableEngine(scene, worldGroup, plan, built, interior, mats, renderEngine, (ev) => {
       npcSim.triggerPanic(ev.x, ev.z, ev.radius, ev.reason, ev.severity, ev.evictedBuildingId);
     });
@@ -218,6 +223,7 @@ export function createTownEngine(
     renderEngine.update(camera, activeB, player.x, player.z, player.yaw);
     interior.update(dt, activeB, player.x, player.z, player.yaw, player.floor, breakable.powerOnline ? sky.nightFactor : 0, true);
     npcRenderer.update(camera, elapsedSec, activeB?.id ?? null);
+    supplyVisuals?.update(activeB?.id ?? null, npcSim.npcs, npcSim.supply);
     renderer.render(scene, camera);
     renderEngine.recordRender(Math.max(0.0001, dt), renderer);
   };
@@ -251,7 +257,7 @@ export function createTownEngine(
         stepPlayer(player, plan, subDt);
         npcSim.stepPhysics(player, subDt);
       }
-      npcSim.step(gameDt, dt, cal.timeOfDay01, { isSunday: cal.isSunday, isRaining: weather.state.isRaining });
+      npcSim.step(gameDt, dt, cal.timeOfDay01, { isSunday: cal.isSunday, isRaining: weather.state.isRaining }, timeSeconds);
       breakable.update(dt);
     }
     renderNow(orientationPaused ? 0 : dt);
@@ -261,18 +267,18 @@ export function createTownEngine(
 
   const advanceTime = (seconds: number) => {
     const safeSec = Math.max(0, seconds);
-    const chunkSec = DAY_DURATION_SECONDS * 0.5;
+    const chunkSec = 0.05;
     let rem = safeSec;
     while (rem > 0) {
       const stepSec = Math.min(rem, chunkSec);
       timeSeconds += stepSec;
-      elapsedSec += Math.min(stepSec, 2.0);
-      weather.update(timeSeconds, Math.min(1.0, stepSec * 0.05), stepSec);
+      elapsedSec += stepSec;
+      weather.update(timeSeconds, stepSec, stepSec);
       const cal = getCalendarSnapshot(timeSeconds);
-      npcSim.step(stepSec, Math.min(1.0, stepSec), cal.timeOfDay01, { isSunday: cal.isSunday, isRaining: weather.state.isRaining });
+      npcSim.step(stepSec, stepSec, cal.timeOfDay01, { isSunday: cal.isSunday, isRaining: weather.state.isRaining }, timeSeconds);
+      npcSim.stepPhysics(null, stepSec);
       rem -= stepSec;
     }
-    if (safeSec >= DAY_DURATION_SECONDS * 0.25) weather.snapToTime(timeSeconds);
     breakable.update(Math.min(0.05, safeSec));
     renderNow(0.033);
   };
@@ -328,7 +334,7 @@ export function createTownEngine(
     dispose: () => {
       disposed = true; window.removeEventListener('resize', onResize);
       renderEngine.resetScene(); npcRenderer.dispose(); breakable.dispose(); interior.dispose();
-      livedIn?.dispose(); townLife.dispose(); traffic?.dispose();
+      livedIn?.dispose(); townLife.dispose(); traffic?.dispose(); supplyVisuals?.dispose();
       weatherVisuals.dispose(); townAudio.dispose(); mats.dispose(); sky.dispose(); rs.dispose();
     },
   };

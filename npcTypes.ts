@@ -1,4 +1,5 @@
 // npcTypes.ts — Data contracts for persistent autonomous citizens, AI needs, navigation, and social state
+import type { NpcSupplyTask } from './supplyTypes';
 export type NpcPersonality =
   | 'sociable' | 'hardworking' | 'calm' | 'curious'
   | 'frugal' | 'cheerful' | 'reserved' | 'energetic';
@@ -105,6 +106,8 @@ export interface NpcAgent {
   isMoving: boolean;
   aiTickOffset: number;
   rngState: number;
+  mealCounted?: boolean;
+  task?: NpcSupplyTask;
 }
 
 export interface NpcInspectorSnapshot {
@@ -121,6 +124,9 @@ export interface NpcInspectorSnapshot {
   needs: NpcNeeds;
   lastEvent: string;
   topRelations: NpcRelation[];
+  taskLabel?: string;
+  taskStep?: string;
+  taskCarried?: number;
 }
 
 export interface NpcSimMetrics {

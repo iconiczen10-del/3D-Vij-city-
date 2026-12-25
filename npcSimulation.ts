@@ -11,12 +11,14 @@ import { buildBenchSeats, buildChatSpots, buildJogLoop, buildParkLoop, pickStree
 import type { NpcAgent, NpcInspectorSnapshot, NpcSimMetrics } from './npcTypes';
 import { buildNavGrid, type NavGrid } from './pathfinder';
 import type { PlayerState } from './playerController';
+import { createSupplyChain, type SupplyChain } from './supplyChain';
+import { hasActiveSupplyTask, workerTaskSummary } from './supplyWorkers';
 import type { BuildingData, TownPlan } from './types';
 import { DAY_DURATION_SECONDS } from './version';
 
 export interface NpcSimulation {
-  readonly npcs: NpcAgent[]; readonly metrics: NpcSimMetrics;
-  step(gameSecondsDelta: number, realDtSec: number, timeOfDay01: number, ctx?: DecisionContext): void;
+  readonly npcs: NpcAgent[]; readonly metrics: NpcSimMetrics; readonly supply: SupplyChain;
+  step(gameSecondsDelta: number, realDtSec: number, timeOfDay01: number, ctx?: DecisionContext, timeSeconds?: number): void;
   stepPhysics(player: PlayerState | null, realDtSec: number, pvx?: number, pvz?: number): number;
   pushNpc(id: string, vx: number, vz: number): boolean;
   triggerPanic(x: number, z: number, radius: number, reason: string, severity?: number, evictedBuildingId?: string): number;
@@ -31,6 +33,7 @@ export function createNpcSimulation(plan: TownPlan, sharedNav?: NavGrid): NpcSim
   const npcs = createNpcRoster(plan);
   const byId = new Map<string, NpcAgent>(npcs.map((n) => [n.id, n]));
   const buildingMap = new Map<string, BuildingData>(plan.buildings.map((b) => [b.id, b]));
+  const supply = createSupplyChain(npcs, buildingMap);
   const claimedSlots = new Map<string, string>();
   const seats = buildBenchSeats(plan); const jogLoop = buildJogLoop(plan);
   const parkLoop = buildParkLoop(plan); const chatSpots = buildChatSpots(plan);
@@ -38,6 +41,7 @@ export function createNpcSimulation(plan: TownPlan, sharedNav?: NavGrid): NpcSim
   let nav = sharedNav ?? buildNavGrid(plan);
   let aiCursor = 0; let pathfindsRun = 0; let socialAccumHours = 0; let totalDecisions = 0;
   let lastOverlaps = 0; let prevPx: number | null = null; let prevPz: number | null = null;
+  let simTimeFallback = 0;
   const metrics: NpcSimMetrics = {
     totalNpcs: npcs.length, outdoorsCount: 0, indoorsCount: 0, movingCount: 0,
     workingCount: 0, sleepingCount: 0, socializingCount: 0, fleeingCount: 0,
@@ -73,8 +77,9 @@ export function createNpcSimulation(plan: TownPlan, sharedNav?: NavGrid): NpcSim
   for (let i = 0; i < npcs.length; i++) assignDecision(npcs[i], 6.0, { isSunday: false, isRaining: false });
   updateNpcMetrics(metrics, npcs, totalDecisions, pathfindsRun, lastOverlaps, 0);
 
-  const step = (gameSecondsDelta: number, realDtSec: number, timeOfDay01: number, ctx?: DecisionContext) => {
+  const step = (gameSecondsDelta: number, realDtSec: number, timeOfDay01: number, ctx?: DecisionContext, timeSeconds?: number) => {
     const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    simTimeFallback = timeSeconds !== undefined ? timeSeconds : simTimeFallback + gameSecondsDelta;
     const gameHours = Math.max(0, (gameSecondsDelta / DAY_DURATION_SECONDS) * 24);
     const hour = (((timeOfDay01 % 1) + 1) % 1) * 24;
     const isRaining = !!ctx?.isRaining;
@@ -84,10 +89,10 @@ export function createNpcSimulation(plan: TownPlan, sharedNav?: NavGrid): NpcSim
     lastRaining = isRaining;
     lastSunday = isSunday;
 
-    // Immediately redirect citizens outdoors when rain starts or out of closed buildings on Sunday
+    // Immediately redirect citizens outdoors when rain starts (workers on a supply task keep going faster)
     if (rainStarted) {
       for (const npc of npcs) {
-        if (npc.activity !== 'flee' && (npc.stumbleTimer ?? 0) <= 0 && npc.locationKind === 'exterior') {
+        if (npc.activity !== 'flee' && (npc.stumbleTimer ?? 0) <= 0 && npc.locationKind === 'exterior' && !hasActiveSupplyTask(npc)) {
           assignDecision(npc, hour, ctx);
         }
       }
@@ -100,11 +105,15 @@ export function createNpcSimulation(plan: TownPlan, sharedNav?: NavGrid): NpcSim
       }
     }
 
+    supply.step(gameSecondsDelta, simTimeFallback, hour, isSunday);
+
     const moveDt = Math.max(0, Math.min(20, gameSecondsDelta > 0 ? Math.max(realDtSec, gameSecondsDelta * 1.15) : 0));
     const batch = gameHours > 0.25 ? npcs.length : AI_BATCH_SIZE;
     for (let k = 0; k < batch; k++) {
       const npc = npcs[aiCursor % npcs.length]; aiCursor = (aiCursor + 1) % npcs.length;
-      if (npc.activity !== 'flee' && (npc.stumbleTimer ?? 0) <= 0 && npc.activityTimer <= 0 && !npc.isMoving) assignDecision(npc, hour, ctx);
+      if (npc.activity !== 'flee' && (npc.stumbleTimer ?? 0) <= 0 && npc.activityTimer <= 0 && !npc.isMoving && !hasActiveSupplyTask(npc)) {
+        assignDecision(npc, hour, ctx);
+      }
     }
     let pathsThisTick = 0;
     for (let i = 0; i < npcs.length; i++) {
@@ -113,16 +122,20 @@ export function createNpcSimulation(plan: TownPlan, sharedNav?: NavGrid): NpcSim
         tickNpcFlee(npc, Math.max(0, realDtSec));
         stepNpcMovement(npc, moveDt * 1.65, buildingMap); continue;
       }
-      npc.activityTimer -= gameHours;
+      if (!npc.isMoving) npc.activityTimer -= gameHours;
       if ((npc.stumbleTimer ?? 0) > 0) continue;
       if (npc.needsPath && (pathsThisTick < MAX_PATHFINDS_PER_TICK || gameHours > 0.25)) {
         planNpcPath(npc, nav, buildingMap, claimedSlots, pendingLoops.get(npc.id));
         pendingLoops.delete(npc.id); pathsThisTick++; pathfindsRun++;
       }
-      const speedMul = isRaining && npc.locationKind === 'exterior' ? 1.48 : 1.0;
+      const wasMoving = npc.isMoving;
+      const speedMul = isRaining && (npc.locationKind === 'exterior' || hasActiveSupplyTask(npc)) ? 1.48 : 1.0;
       const arrived = stepNpcMovement(npc, moveDt * speedMul, buildingMap);
+      if (arrived && wasMoving && npc.targetBuildingId === 'vij_mart' && (npc.intendedActivity === 'shop' || npc.intendedActivity === 'eat')) {
+        supply.onCitizenArrivedAtMart(npc);
+      }
       if (arrived && (npc.activity === 'commute' || npc.activity === 'park_walk' || npc.activity === 'jog')) npc.activity = npc.intendedActivity;
-      if (npc.activityTimer <= 0 && !npc.isMoving && gameHours > 0.25) assignDecision(npc, hour, ctx);
+      if (npc.activityTimer <= 0 && !npc.isMoving && gameHours > 0.25 && !hasActiveSupplyTask(npc)) assignDecision(npc, hour, ctx);
     }
     socialAccumHours += gameHours;
     if (socialAccumHours >= 0.08) { runSocialPass(npcs, socialAccumHours); socialAccumHours = 0; }
@@ -151,18 +164,22 @@ export function createNpcSimulation(plan: TownPlan, sharedNav?: NavGrid): NpcSim
     const n = byId.get(id); if (!n) return null;
     const loc = n.buildingId ? buildingMap.get(n.buildingId)?.name ?? 'Indoors' : 'Outdoors';
     const topRelations = [...n.relations].sort((a, b) => b.strength - a.strength).slice(0, 3);
+    const ts = workerTaskSummary(n);
     return {
       id: n.id, name: n.name, age: n.age, personality: n.personality, occupation: n.occupation,
       homeName: n.homeName, workName: n.workName, money: Math.round(n.money), activity: n.activity, locationLabel: loc,
       needs: { hunger: Math.round(n.needs.hunger), energy: Math.round(n.needs.energy), happiness: Math.round(n.needs.happiness), social: Math.round(n.needs.social) },
       lastEvent: n.lastEvent, topRelations,
+      taskLabel: ts?.label, taskStep: ts?.step, taskCarried: ts?.carriedQty,
     };
   };
   const listSummaries = () => npcs.map((n) => ({
     id: n.id, name: n.name, age: n.age, personality: n.personality, occupation: n.occupation,
     homeId: n.homeId, workId: n.workId, money: Math.round(n.money), activity: n.activity, pose: n.pose ?? 'stand',
-    locationKind: n.locationKind, buildingId: n.buildingId, x: Number(n.x.toFixed(2)), y: Number(n.y.toFixed(2)), z: Number(n.z.toFixed(2)), floor: n.floor,
+    locationKind: n.locationKind, buildingId: n.buildingId, isMoving: n.isMoving,
+    x: Number(n.x.toFixed(2)), y: Number(n.y.toFixed(2)), z: Number(n.z.toFixed(2)), floor: n.floor,
     seatKey: n.seatKey ?? null, needs: { hunger: Math.round(n.needs.hunger), energy: Math.round(n.needs.energy), happiness: Math.round(n.needs.happiness), social: Math.round(n.needs.social) },
+    stats: { ...n.stats }, task: n.task ? { ...n.task } : null,
     relationCount: n.relations.length, decisionsMade: n.decisionsMade,
   }));
   const triggerPanic = (x: number, z: number, radius: number, reason: string, severity = 0.6, evictedBuildingId?: string) => {
@@ -172,5 +189,9 @@ export function createNpcSimulation(plan: TownPlan, sharedNav?: NavGrid): NpcSim
     updateNpcMetrics(metrics, npcs, totalDecisions, pathfindsRun, lastOverlaps, metrics.simCpuMs);
     return n;
   };
-  return { npcs, metrics, step, stepPhysics, pushNpc, triggerPanic, getById: (id) => byId.get(id), getSnapshot, listSummaries, setNavGrid: (g) => { nav = g; } };
+  supply.setChaosCallback((buildingId, reason) => {
+    const b = buildingMap.get(buildingId);
+    if (b) triggerPanic(b.x, b.z, 22, reason, 0.55);
+  });
+  return { npcs, metrics, supply, step, stepPhysics, pushNpc, triggerPanic, getById: (id) => byId.get(id), getSnapshot, listSummaries, setNavGrid: (g) => { nav = g; } };
 }
