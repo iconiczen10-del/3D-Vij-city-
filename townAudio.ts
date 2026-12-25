@@ -80,7 +80,6 @@ export function createTownAudio(): TownAudio {
   let vehOsc: OscillatorNode | null = null;
 
   let birdTimer = 1.8;
-  let cricketTimer = 0.9;
 
   const applyBusGains = () => {
     if (!ctx || !masterGain || !ambienceGain || !weatherBus || !sfxBus) return;
@@ -188,37 +187,18 @@ export function createTownAudio(): TownAudio {
     const t = ctx.currentTime;
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
-    const f0 = 2100 + Math.random() * 1400;
+    const f0 = 1600 + Math.random() * 700;
     osc.type = 'sine';
     osc.frequency.setValueAtTime(f0, t);
     osc.frequency.exponentialRampToValueAtTime(f0 * (1.28 + Math.random() * 0.25), t + 0.08);
     osc.frequency.exponentialRampToValueAtTime(f0 * 0.92, t + 0.16);
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.032 * atten, t + 0.02);
+    g.gain.linearRampToValueAtTime(0.016 * atten, t + 0.02);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.19);
     osc.connect(g);
     g.connect(ambienceGain);
     osc.start(t);
     osc.stop(t + 0.21);
-  };
-
-  const playCricketChirp = (atten: number) => {
-    if (!ctx || !ambienceGain || ctx.state !== 'running') return;
-    const t = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(4150 + Math.random() * 450, t);
-    g.gain.setValueAtTime(0.0001, t);
-    for (let i = 0; i < 3; i++) {
-      const st = t + i * 0.075;
-      g.gain.linearRampToValueAtTime(0.016 * atten, st + 0.015);
-      g.gain.linearRampToValueAtTime(0.0001, st + 0.06);
-    }
-    osc.connect(g);
-    g.connect(ambienceGain);
-    osc.start(t);
-    osc.stop(t + 0.26);
   };
 
   return {
@@ -368,17 +348,8 @@ export function createTownAudio(): TownAudio {
       if (params.hour >= 5.5 && params.hour <= 11.5 && params.weather.rainIntensity < 0.4) {
         birdTimer -= dt;
         if (birdTimer <= 0) {
-          birdTimer = 1.6 + Math.random() * 3.8;
+          birdTimer = 4 + Math.random() * 6;
           playBirdChirp(params.insideBuilding ? 0.3 : 1.0);
-        }
-      }
-
-      // Night crickets (Dusk/Night, quiet during heavy rain)
-      if (params.nightFactor > 0.45 && params.weather.rainIntensity < 0.45) {
-        cricketTimer -= dt;
-        if (cricketTimer <= 0) {
-          cricketTimer = 0.8 + Math.random() * 1.9;
-          playCricketChirp(params.insideBuilding ? 0.25 : 1.0);
         }
       }
     },

@@ -1,5 +1,7 @@
 // buildWorld.ts — Assembles ground, 22 grouped cullable buildings, instanced shrubs/props, and registers Render Engine v1.0
 import * as THREE from 'three';
+import { buildBuildingDetails, type BuildingDetailHandle } from './buildBuildingDetails';
+import type { WeatheringMaterials } from './buildingWeathering';
 import { buildCivicMesh } from './buildCivic';
 import { buildCommercialMesh } from './buildCommercial';
 import { buildGround } from './buildGround';
@@ -30,6 +32,7 @@ export interface BuiltWorld {
   hillMat: THREE.MeshStandardMaterial | null;
   treeHandles: import('./buildTrees').TreeSeasonHandles;
   bloomMesh: THREE.InstancedMesh | null;
+  detailHandles: BuildingDetailHandle[];
 }
 
 export function populateWorldGroup(
@@ -37,6 +40,7 @@ export function populateWorldGroup(
   plan: TownPlan,
   mats: MaterialLib,
   renderEngine?: RenderEngine,
+  weathering?: WeatheringMaterials,
 ): BuiltWorld {
   while (group.children.length > 0) group.remove(group.children[0]);
   renderEngine?.resetScene();
@@ -46,6 +50,7 @@ export function populateWorldGroup(
   const cullEntries: BuildingCullEntry[] = [];
   const furnitureHits: FurnitureHitBinding[] = [];
   const buildingRigs: BuildingRigRecord[] = [];
+  const detailHandles: BuildingDetailHandle[] = [];
   const shrubItems: InstanceTransform[] = [];
 
   const groundGroup = buildGround(plan, mats, group);
@@ -76,6 +81,12 @@ export function populateWorldGroup(
     else if (b.category === 'office' || b.category === 'industrial') bGroup.add(buildCommercialMesh(b, mats));
     else bGroup.add(buildCivicMesh(b, mats));
 
+    if (weathering) {
+      const dh = buildBuildingDetails(b, plan.seed, mats, weathering);
+      bGroup.add(dh.coreGroup, dh.secondaryGroup);
+      detailHandles.push(dh);
+    }
+
     group.add(bGroup);
     buildingRigs.push({ building: b, rootGroup: bGroup, interiorGroup, furnitureGroup });
     renderEngine?.frustum.registerObject(b.id, bGroup, 'building', { occluderId: b.id });
@@ -104,6 +115,6 @@ export function populateWorldGroup(
   return {
     doors, switches, cullEntries, furnitureHits, buildingRigs,
     fountainGroup: builtProps.fountainGroup, gazeboGroup: builtProps.gazeboGroup,
-    hillMat, treeHandles: builtProps.treeHandles, bloomMesh: builtProps.bloomMesh,
+    hillMat, treeHandles: builtProps.treeHandles, bloomMesh: builtProps.bloomMesh, detailHandles,
   };
 }

@@ -1,6 +1,6 @@
 {
   "name": "Vij Town",
-  "description": "Walkable 3D small town simulator (v0.2.1) with Food Pack supply chain, Breakable Engine v1.0, living citizens with solid physics, 40-day seasonal calendar & weather, spatial soundscape, traffic, street life, multi-floor interiors across 22 furnished buildings (125 rooms), Render Engine v1.0, and mobile multi-touch controls.",
+  "description": "Walkable 3D small town simulator (v0.3.0) with Food Pack supply chain, Breakable Engine v1.0, living citizens with solid physics, 40-day seasonal calendar & weather, spatial soundscape, traffic, street life, multi-floor interiors across 22 furnished buildings (125 rooms), Render Engine v1.0, and mobile multi-touch controls.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

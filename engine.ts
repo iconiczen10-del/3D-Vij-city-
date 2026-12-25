@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { createBreakableEngine, type BreakableEngine } from './breakableEngine';
 import type { ToolMode } from './breakableTypes';
+import { createWeatheringMaterials } from './buildingWeathering';
 import { populateWorldGroup, type BuiltWorld } from './buildWorld';
 import { getCalendarSnapshot, type CalendarSnapshot, type SeasonName } from './calendarSystem';
 import { buildHudSnapshot } from './engineHud';
@@ -59,6 +60,7 @@ export function createTownEngine(
   const renderEngine = new RenderEngine();
   const worldGroup = new THREE.Group(); scene.add(worldGroup);
   const weather = createWeatherSystem(initialSeed);
+  const weathering = createWeatheringMaterials();
   const townAudio = createTownAudio();
   const weatherVisuals = createWeatherVisuals(scene, initialQuality);
   const townLife = createTownLife(scene, initialQuality, [], [], mats);
@@ -120,7 +122,7 @@ export function createTownEngine(
     lastSeason = ''; lastActiveBId = '';
     plan = generateTown(seed); player = createPlayer(plan);
     lastStepX = player.x; lastStepZ = player.z; stepAccum = 0;
-    const built = populateWorldGroup(worldGroup, plan, mats, renderEngine);
+    const built = populateWorldGroup(worldGroup, plan, mats, renderEngine, weathering);
     builtWorld = built;
     interior = createInteriorRuntime(scene, built.doors, built.switches, built.cullEntries, mats);
     npcSim = createNpcSimulation(plan);
@@ -178,6 +180,16 @@ export function createTownEngine(
     mats.updateNight(breakable.powerOnline ? sky.nightFactor : 0, elapsedSec);
     mats.updateWetness(weather.state.wetness);
     mats.updateWind(elapsedSec, weather.state.windKmh);
+    weathering.update(Math.max(0, (timeSeconds - START_TIME_SECONDS) / DAY_DURATION_SECONDS), weather.state.wetness, cal.season);
+    if (builtWorld) {
+      const secMaxDistSq = quality === 'low' ? 0 : quality === 'medium' ? 58 * 58 : 95 * 95;
+      for (const dh of builtWorld.detailHandles) {
+        if (dh.building.collapsed || secMaxDistSq === 0) { dh.secondaryGroup.visible = false; continue; }
+        const dx = dh.building.x - camX;
+        const dz = dh.building.z - camZ;
+        dh.secondaryGroup.visible = dx * dx + dz * dz <= secMaxDistSq;
+      }
+    }
 
     townLife.update(dt, elapsedSec, player.x, player.z, isInside, weather.state, cal.season, sky.nightFactor, camX, camY, camZ);
     traffic?.update(dt, player.x, player.z, isInside, npcSim.npcs, weather.state, sky.nightFactor);
@@ -335,7 +347,7 @@ export function createTownEngine(
       disposed = true; window.removeEventListener('resize', onResize);
       renderEngine.resetScene(); npcRenderer.dispose(); breakable.dispose(); interior.dispose();
       livedIn?.dispose(); townLife.dispose(); traffic?.dispose(); supplyVisuals?.dispose();
-      weatherVisuals.dispose(); townAudio.dispose(); mats.dispose(); sky.dispose(); rs.dispose();
+      weatherVisuals.dispose(); weathering.dispose(); townAudio.dispose(); mats.dispose(); sky.dispose(); rs.dispose();
     },
   };
 }
