@@ -1,4 +1,5 @@
-// npcPanic.ts — Citizen panic reaction, building collapse eviction, and fleeing steering
+// npcPanic.ts — Citizen panic reaction, building collapse eviction, physics knockback, and fleeing steering
+import { applyBlastImpulse } from './npcPhysics';
 import type { NpcAgent } from './npcTypes';
 import type { BuildingData, TownPlan } from './types';
 
@@ -38,8 +39,11 @@ export function applyNpcPanic(
     const tx = Math.max(bounds.minX + 6, Math.min(bounds.maxX - 6, npc.x + (dx / len) * fleeDist));
     const tz = Math.max(bounds.minZ + 6, Math.min(bounds.maxZ - 6, npc.z + (dz / len) * fleeDist));
 
+    applyBlastImpulse(npc, x, z, Math.max(radius, 12), 2.5 + severity * 5.2);
     npc.activity = 'flee';
     npc.intendedActivity = 'flee';
+    npc.pose = 'flee';
+    npc.seatKey = null;
     npc.fleeTimer = 5.5 + severity * 4.0;
     npc.activityTimer = 0.2;
     npc.needs.happiness = Math.max(0, npc.needs.happiness - (8 + severity * 18));
@@ -47,7 +51,7 @@ export function applyNpcPanic(
     npc.targetBuildingId = null;
     npc.targetX = tx;
     npc.targetZ = tz;
-    npc.waypoints = [{ x: tx, z: tz }];
+    npc.waypoints = [{ x: tx, z: tz, y: 0, floor: 0 }];
     npc.pathIndex = 0;
     npc.needsPath = false;
     npc.isMoving = true;

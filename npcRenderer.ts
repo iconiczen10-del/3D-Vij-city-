@@ -29,7 +29,7 @@ export function createNpcRenderer(
   const ndc = new THREE.Vector2();
   const _frustum = new THREE.Frustum();
   const _proj = new THREE.Matrix4();
-  const _sphere = new THREE.Sphere(new THREE.Vector3(), 1.25);
+  const _sphere = new THREE.Sphere(new THREE.Vector3(), 1.45);
   let visibleCount = 0;
 
   for (const npc of sim.npcs) {
@@ -68,7 +68,7 @@ export function createNpcRenderer(
         rig.root.visible = false;
         continue;
       }
-      _sphere.center.set(npc.x, npc.y + 0.9, npc.z);
+      _sphere.center.set(npc.x, npc.y + 0.85, npc.z);
       if (!_frustum.intersectsSphere(_sphere)) {
         rig.root.visible = false;
         continue;

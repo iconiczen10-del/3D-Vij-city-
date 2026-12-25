@@ -18,11 +18,7 @@ import { APP_NAME, DEFAULT_SEED } from './version';
 function parseUrlConfig(): { seed: number; headless: boolean; debug: boolean } {
   const params = new URLSearchParams(window.location.search);
   const parsed = Number.parseInt(params.get('seed') ?? '', 10);
-  return {
-    seed: Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_SEED,
-    headless: params.has('headless'),
-    debug: params.has('renderDebug'),
-  };
+  return { seed: Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_SEED, headless: params.has('headless'), debug: params.has('renderDebug') };
 }
 function defaultQuality(): QualityLevel {
   const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;

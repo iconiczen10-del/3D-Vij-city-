@@ -1,4 +1,4 @@
-# AI-PLAY.md — Vij Town (v0.1.7)
+# AI-PLAY.md — Vij Town (v0.1.8)
 
 Guide for automated testers and AI agents exploring **Vij Town** in headless mode.
 
@@ -17,7 +17,7 @@ Headless mode automatically bypasses the "Tap to play" fullscreen start screen s
 
 ### `window.game.observe()`
 Returns plain JSON describing the current state:
-- `version`: `"0.1.7"`
+- `version`: `"0.1.8"`
 - `seed`: active town seed
 - `citizens`: `30` persistent citizens
 - `time`: `{ seconds, formatted, phase, day, speed, paused }`

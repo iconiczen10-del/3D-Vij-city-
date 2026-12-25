@@ -1,4 +1,4 @@
-<!-- hh3_architecture.md — Development architecture specification and flat-root module map for Vij Town (v0.1.7) -->
+<!-- hh3_architecture.md — Development architecture specification and flat-root module map for Vij Town (v0.1.8) -->
 # HH3 ARCHITECTURE — Version 1.0
 
 Internal development documentation only. Do not expose HH3 terminology, rules, or methodology details in end-user UI, help screens, about pages, logs, or error messages.
@@ -42,7 +42,7 @@ The application must run without external network access.
 
 ---
 
-## Vij Town Project Architecture (`v0.1.7`)
+## Vij Town Project Architecture (`v0.1.8`)
 
 ### Entry, UI & Viewport
 - `index.html` — HTML entry point, viewport meta, safe-area config (exempt from 150-line cap).
@@ -59,7 +59,7 @@ The application must run without external network access.
 - `minimap.ts` — 2D Canvas live town minimap renderer with outdoor citizen dots.
 
 ### Core Config, State & Town Generation
-- `version.ts` — Single source of truth (`APP_NAME`, `APP_VERSION = '0.1.7'`, `DAY_DURATION_SECONDS`, `DEFAULT_SEED`).
+- `version.ts` — Single source of truth (`APP_NAME`, `APP_VERSION = '0.1.8'`, `DAY_DURATION_SECONDS`, `DEFAULT_SEED`).
 - `types.ts` — Shared TypeScript interfaces for town layout, buildings, colliders, and HUD snapshots.
 - `rng.ts` — Seeded deterministic PRNG.
 - `townConfig.ts` — Road grid, square, park, and yard layout constants.

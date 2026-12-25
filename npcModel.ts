@@ -1,5 +1,6 @@
 // npcModel.ts — Lightweight shared-geometry articulated 3D citizen rig with distance-LOD animation
 import * as THREE from 'three';
+import { applyNpcPose } from './npcPoses';
 import type { NpcAgent } from './npcTypes';
 
 export interface NpcSharedGeos {
@@ -98,40 +99,7 @@ export function createNpcRig(npc: NpcAgent, geos: NpcSharedGeos): NpcRig {
   return { id: npc.id, root, body, head, leftArm, rightArm, leftLeg, rightLeg, hitMesh: torso, materials };
 }
 
-/** Updates walk, idle breathing, and social gesture poses with distance-based animation LOD. */
+/** Updates articulated citizen poses with distance-based animation LOD. */
 export function animateNpcRig(rig: NpcRig, npc: NpcAgent, elapsedSec: number, distSq: number): void {
-  rig.root.position.set(npc.x, npc.y, npc.z);
-  rig.root.rotation.y = npc.yaw;
-
-  // Far LOD (> 75m): transform only, skip limb rotations
-  if (distSq > 75 * 75) return;
-
-  if (npc.isMoving) {
-    const swing = Math.sin(npc.walkPhase) * 0.52;
-    rig.leftLeg.rotation.x = swing;
-    rig.rightLeg.rotation.x = -swing;
-    if (distSq < 38 * 38) {
-      rig.leftArm.rotation.x = -swing * 0.72;
-      rig.rightArm.rotation.x = swing * 0.72;
-      rig.body.position.y = Math.abs(Math.sin(npc.walkPhase)) * 0.04;
-      rig.head.rotation.y = 0;
-    }
-    return;
-  }
-
-  rig.leftLeg.rotation.x = 0;
-  rig.rightLeg.rotation.x = 0;
-  if (distSq >= 38 * 38) { rig.leftArm.rotation.x = 0; rig.rightArm.rotation.x = 0; return; }
-
-  const phase = elapsedSec * 2.1 + npc.aiTickOffset;
-  rig.body.position.y = Math.sin(phase) * 0.015;
-  if (npc.activity === 'socialize') {
-    rig.rightArm.rotation.x = -0.8 + Math.sin(phase * 2.2) * 0.35;
-    rig.leftArm.rotation.x = -0.25;
-    rig.head.rotation.y = Math.sin(phase * 0.9) * 0.18;
-  } else {
-    rig.leftArm.rotation.x = 0;
-    rig.rightArm.rotation.x = 0;
-    rig.head.rotation.y = Math.sin(phase * 0.5) * 0.12;
-  }
+  applyNpcPose(rig, npc, elapsedSec, distSq);
 }

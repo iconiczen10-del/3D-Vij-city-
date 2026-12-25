@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { buildDoorsAndSwitches, type DoorMeshBinding, type SwitchMeshBinding } from './buildInteriorProps';
 import { makePunchedWallGeo, makeSlabWithCutouts } from './buildWallOpening';
 import { buildBuildingFurnitureMeshes, type FurnitureHitBinding } from './furnitureBuilder';
+import { floorTopY, slabBottomY, SLAB_THICKNESS, TOP_CEIL_THICKNESS, UPPER_CEIL_THICKNESS, upperCeilBottomY } from './buildingMetrics';
 import { buildMergedMesh, prepGeo } from './geoMerge';
 import type { BuildingInteriorData, DoorObjectData } from './interiorTypes';
 import type { MaterialLib } from './materialLib';
@@ -85,16 +86,29 @@ export function buildInteriorMesh(b: BuildingData, data: BuildingInteriorData, m
 
   for (let f = 0; f < b.floors; f++) {
     const cutouts = data.cutoutsByFloor[f] || [];
-    const slabGeo = makeSlabWithCutouts(b.w - 0.16, b.d - 0.16, 0.1, cutouts);
-    floorGeos.push(prepGeo(slabGeo, 0, f === 0 ? -0.04 : f * b.floorHeight - 0.1, 0));
+    const slabGeo = makeSlabWithCutouts(b.w - 0.14, b.d - 0.14, SLAB_THICKNESS, cutouts);
+    floorGeos.push(prepGeo(slabGeo, 0, slabBottomY(f, b.floorHeight), 0));
     slabGeo.dispose();
     if (f > 0) {
-      const ucGeo = makeSlabWithCutouts(b.w - 0.2, b.d - 0.2, 0.04, cutouts);
-      ceilGeos.push(prepGeo(ucGeo, 0, f * b.floorHeight - 0.1, 0));
+      const ucGeo = makeSlabWithCutouts(b.w - 0.16, b.d - 0.16, UPPER_CEIL_THICKNESS, cutouts);
+      ceilGeos.push(prepGeo(ucGeo, 0, upperCeilBottomY(f, b.floorHeight), 0));
       ucGeo.dispose();
+      // Crisp trim collar around every stair shaft cutout so edges look solid from below and above
+      for (const c of cutouts) {
+        const cw = c.maxX - c.minX;
+        const cd = c.maxZ - c.minZ;
+        const cy = floorTopY(f, b.floorHeight) - (SLAB_THICKNESS + UPPER_CEIL_THICKNESS) * 0.5;
+        const th = SLAB_THICKNESS + UPPER_CEIL_THICKNESS;
+        trimGeos.push(
+          prepGeo(unitBox, c.minX, cy, (c.minZ + c.maxZ) * 0.5, 0, 0, 0, 0.08, th + 0.02, cd + 0.08),
+          prepGeo(unitBox, c.maxX, cy, (c.minZ + c.maxZ) * 0.5, 0, 0, 0, 0.08, th + 0.02, cd + 0.08),
+          prepGeo(unitBox, (c.minX + c.maxX) * 0.5, cy, c.minZ, 0, 0, 0, cw + 0.08, th + 0.02, 0.08),
+          prepGeo(unitBox, (c.minX + c.maxX) * 0.5, cy, c.maxZ, 0, 0, 0, cw + 0.08, th + 0.02, 0.08),
+        );
+      }
     }
   }
-  ceilGeos.push(prepGeo(unitBox, 0, b.wallHeight - 0.04, 0, 0, 0, 0, b.w - 0.2, 0.08, b.d - 0.2));
+  ceilGeos.push(prepGeo(unitBox, 0, b.wallHeight - TOP_CEIL_THICKNESS * 0.5, 0, 0, 0, 0, b.w - 0.12, TOP_CEIL_THICKNESS, b.d - 0.12));
 
   for (const st of data.stairs) {
     const steps = 12; const sw = st.maxX - st.minX;

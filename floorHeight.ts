@@ -1,4 +1,5 @@
 // floorHeight.ts — Multi-floor coordinate transforms, stair elevation sampling, and 3D room/wall collision
+import { floorTopY } from './buildingMetrics';
 import type { BuildingInteriorData, RoomData, WallSegData } from './interiorTypes';
 import type { BuildingData, TownPlan } from './types';
 
@@ -35,8 +36,7 @@ export function sampleFloorY(plan: TownPlan, x: number, z: number, currentY: num
   }
 
   const estFloor = Math.max(0, Math.min(b.floors - 1, Math.round(currentY / b.floorHeight)));
-  const floorY = estFloor === 0 ? 0.04 : estFloor * b.floorHeight;
-  return { y: floorY, floor: estFloor, building: b };
+  return { y: floorTopY(estFloor, b.floorHeight), floor: estFloor, building: b };
 }
 
 export function getActiveRoom(b: BuildingData | null, x: number, z: number, floor: number): RoomData | null {

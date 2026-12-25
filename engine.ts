@@ -110,7 +110,7 @@ export function createTownEngine(
       if (!paused) timeSeconds += gameDt;
       stepPlayer(player, plan, dt);
       npcSim.step(gameDt, dt, timeSeconds / DAY_DURATION_SECONDS);
-      breakable.update(dt);
+      npcSim.stepPhysics(player, dt); breakable.update(dt);
     }
     renderNow(orientationPaused ? 0 : dt);
     rs.schedule(tick, () => disposed);

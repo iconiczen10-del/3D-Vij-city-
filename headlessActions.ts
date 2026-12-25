@@ -1,4 +1,5 @@
 // headlessActions.ts — enter(), exit(), openDoor(), closeDoor(), and switchLight() for window.game
+import { GROUND_FLOOR_Y } from './buildingMetrics';
 import type { TownEngine } from './engine';
 import { findContainingBuilding, getActiveRoom } from './floorHeight';
 import { findBuildingByQuery } from './headlessChecks';
@@ -35,7 +36,7 @@ export function createHeadlessActions(
     // Step straight inside past the threshold into the entry room
     p.x = b.door.x - b.door.normalX * 1.45;
     p.z = b.door.z - b.door.normalZ * 1.45;
-    p.y = 0.04;
+    p.y = GROUND_FLOOR_Y;
     p.floor = 0;
     p.yaw = Math.atan2(b.door.normalX, b.door.normalZ);
     p.pitch = -0.02;

@@ -1,0 +1,77 @@
+// npcNavMove.ts — Continuous 3D citizen waypoint steering, doorway switching, and arrival pose assignment
+import type { NpcAgent, NpcPose } from './npcTypes';
+import type { BuildingData } from './types';
+
+function poseForActivity(activity: NpcAgent['activity']): NpcPose {
+  if (activity === 'sleep') return 'sleep';
+  if (activity === 'sit_bench') return 'sit';
+  if (activity === 'work') return 'work';
+  if (activity === 'eat') return 'eat';
+  if (activity === 'shop') return 'shop';
+  if (activity === 'socialize') return 'chat';
+  if (activity === 'jog') return 'jog';
+  return 'stand';
+}
+
+function finishArrival(npc: NpcAgent): boolean {
+  if (npc.targetYaw !== undefined) npc.yaw = npc.targetYaw;
+  if (npc.targetY !== undefined && npc.locationKind === 'interior') npc.y = npc.targetY;
+  npc.pose = poseForActivity(npc.intendedActivity);
+  npc.isMoving = false;
+  return true;
+}
+
+/** Advances a citizen along 3D waypoints, climbing stairs and toggling interior/exterior at doorways. */
+export function stepNpcMovement(
+  npc: NpcAgent,
+  dtSec: number,
+  buildingMap: Map<string, BuildingData>,
+): boolean {
+  if ((npc.activity === 'socialize' && npc.socialPartnerId) || npc.needsPath) {
+    npc.isMoving = false;
+    return false;
+  }
+  const destB = npc.targetBuildingId ? buildingMap.get(npc.targetBuildingId) : null;
+  if (npc.pathIndex >= npc.waypoints.length) return finishArrival(npc);
+
+  const spdMult = npc.intendedActivity === 'jog' ? 1.85 : npc.intendedActivity === 'park_walk' ? 0.78 : 1.0;
+  let remaining = npc.speed * spdMult * dtSec;
+  while (remaining > 0 && npc.pathIndex < npc.waypoints.length) {
+    const wp = npc.waypoints[npc.pathIndex];
+    const dx = wp.x - npc.x;
+    const dz = wp.z - npc.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist <= Math.max(0.32, remaining)) {
+      npc.x = wp.x;
+      npc.z = wp.z;
+      if (wp.y !== undefined) npc.y = wp.y;
+      if (wp.floor !== undefined) npc.floor = wp.floor;
+      if (dist > 0.01) { npc.yaw = Math.atan2(dx, dz); npc.walkPhase += dist * 5.2; }
+      remaining -= dist;
+      npc.pathIndex++;
+    } else {
+      const f = remaining / dist;
+      npc.x += dx * f;
+      npc.z += dz * f;
+      if (wp.y !== undefined) npc.y += (wp.y - npc.y) * Math.min(1, f * 1.4);
+      npc.yaw = Math.atan2(dx, dz);
+      npc.walkPhase += remaining * 5.2;
+      remaining = 0;
+    }
+    if (destB && !destB.collapsed) {
+      const inDest = Math.abs(npc.x - destB.x) < destB.w * 0.5 && Math.abs(npc.z - destB.z) < destB.d * 0.5;
+      if (inDest && npc.locationKind === 'exterior') { npc.locationKind = 'interior'; npc.buildingId = destB.id; }
+    } else if (npc.locationKind === 'interior' && npc.buildingId) {
+      const curB = buildingMap.get(npc.buildingId);
+      if (curB && (Math.abs(npc.x - curB.x) > curB.w * 0.52 || Math.abs(npc.z - curB.z) > curB.d * 0.52)) {
+        npc.locationKind = 'exterior'; npc.buildingId = null; npc.y = 0; npc.floor = 0;
+      }
+    }
+  }
+
+  if (npc.pathIndex >= npc.waypoints.length) return finishArrival(npc);
+  npc.isMoving = true;
+  npc.pose = npc.intendedActivity === 'jog' ? 'jog' : 'walk';
+  npc.activity = npc.intendedActivity === 'jog' ? 'jog' : npc.intendedActivity === 'park_walk' ? 'park_walk' : 'commute';
+  return false;
+}

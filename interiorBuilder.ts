@@ -1,4 +1,5 @@
 // interiorBuilder.ts — Generates complete wall, window, door, stair, slab cutout, and room data per building
+import { floorTopY } from './buildingMetrics';
 import { planBuildingFurniture } from './furniturePlanner';
 import { createRng } from './rng';
 import { planRoomsForFloor } from './interiorRooms';
@@ -87,7 +88,7 @@ export function generateBuildingInterior(b: BuildingData): BuildingInteriorData 
     stairs.push({
       id: `${b.id}_stair_${f}`, buildingId: b.id, fromFloor: f, toFloor: f + 1,
       minX: lxMin, maxX: lxMax, minZ: -halfRun, maxZ: halfRun,
-      lowZ, highZ, yBottom: f * b.floorHeight, yTop: (f + 1) * b.floorHeight,
+      lowZ, highZ, yBottom: floorTopY(f, b.floorHeight), yTop: floorTopY(f + 1, b.floorHeight),
     });
     cutoutsByFloor[f + 1] = [...(cutoutsByFloor[f + 1] || []), cutout];
   }

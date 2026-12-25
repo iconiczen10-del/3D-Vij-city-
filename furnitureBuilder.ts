@@ -1,5 +1,6 @@
 // furnitureBuilder.ts — Material-merged interior furniture meshes and lightweight tap-inspection hitboxes
 import * as THREE from 'three';
+import { floorTopY } from './buildingMetrics';
 import { emitCivicFurniture } from './furnitureMeshCivic';
 import { emitHomeFurniture, type EmitFn } from './furnitureMeshHome';
 import { buildMergedMesh, prepGeo } from './geoMerge';
@@ -72,7 +73,7 @@ export function buildBuildingFurnitureMeshes(
 
   for (const it of items) {
     if (brokenIds?.has(it.id)) continue;
-    const baseY = it.floor === 0 ? 0.06 : it.floor * b.floorHeight;
+    const baseY = floorTopY(it.floor, b.floorHeight);
     const cos = Math.cos(it.rotY);
     const sin = Math.sin(it.rotY);
     const emit: EmitFn = (bucket, shape, lx, ly, lz, sx, sy, sz, rx = 0, ry = 0, rz = 0) => {

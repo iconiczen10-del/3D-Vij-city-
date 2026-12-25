@@ -56,9 +56,23 @@ export function applyNeedDrift(npc: NpcAgent, gameHours: number): void {
     n.energy = clamp100(n.energy - gameHours * 2.2);
     n.hunger = clamp100(n.hunger + gameHours * 3.4);
     n.social = clamp100(n.social + gameHours * (a === 'leisure' ? 3.5 : 4.5));
-  } else if (a === 'flee') {
+  } else if (a === 'sit_bench') {
+    n.energy = clamp100(n.energy + gameHours * 5.2);
+    n.happiness = clamp100(n.happiness + gameHours * 9.5);
+    n.social = clamp100(n.social + gameHours * 4.0);
+    n.hunger = clamp100(n.hunger + gameHours * 2.4);
+  } else if (a === 'jog') {
+    n.energy = clamp100(n.energy - gameHours * 7.5);
+    n.happiness = clamp100(n.happiness + gameHours * 13.0);
+    n.hunger = clamp100(n.hunger + gameHours * 7.0);
+  } else if (a === 'park_walk') {
+    n.energy = clamp100(n.energy - gameHours * 2.4);
+    n.happiness = clamp100(n.happiness + gameHours * 10.5);
+    n.social = clamp100(n.social + gameHours * 3.8);
+    n.hunger = clamp100(n.hunger + gameHours * 3.0);
+  } else if (a === 'flee' || a === 'stumble') {
     n.energy = clamp100(n.energy - gameHours * 9.0);
-    n.happiness = clamp100(n.happiness - gameHours * 18.0);
+    n.happiness = clamp100(n.happiness - gameHours * (a === 'flee' ? 18.0 : 4.0));
     n.social = clamp100(n.social - gameHours * 3.0);
   } else {
     n.energy = clamp100(n.energy - gameHours * 3.4);
@@ -81,7 +95,8 @@ export function chooseNextDecision(npc: NpcAgent, hour: number): BrainDecision {
   const p = npc.personality;
   const isNight = hour >= 22 || hour < 6;
   const onShift = isShiftHour(npc, hour);
-  const noise = () => (nextRand(npc) - 0.5) * 8;
+  const daytime = hour >= 7 && hour <= 20;
+  const noise = () => (nextRand(npc) - 0.5) * 10;
 
   const sleepScore =
     (100 - n.energy) * 1.15 + (isNight ? 48 : -14) + (npc.age > 60 ? 8 : 0) + (p === 'calm' ? 5 : 0) + noise();
@@ -94,30 +109,29 @@ export function chooseNextDecision(npc: NpcAgent, hour: number): BrainDecision {
     : 4 + noise();
 
   const socialScore =
-    (100 - n.social) * 0.95 + (p === 'sociable' || p === 'cheerful' ? 18 : p === 'reserved' ? -16 : 0)
-    + (hour >= 16 && hour <= 21 ? 22 : isNight ? -38 : 6) + noise();
+    (100 - n.social) * 0.95 + (p === 'sociable' || p === 'cheerful' ? 20 : p === 'reserved' ? -14 : 0)
+    + (hour >= 10 && hour <= 21 ? 22 : isNight ? -38 : 6) + noise();
 
-  const leisureScore =
-    (100 - n.happiness) * 0.65 + (p === 'energetic' || p === 'curious' ? 16 : 0)
-    + (hour >= 10 && hour <= 20 ? 18 : -40) + (onShift ? -24 : 0) + noise();
+  const benchScore =
+    (daytime && !onShift ? 40 : daytime ? 26 : -30) + (100 - n.energy) * 0.35 + (p === 'calm' || p === 'reserved' ? 14 : 0) + noise();
+
+  const jogScore =
+    (daytime && !onShift && n.energy > 42 ? 48 : -30) + (p === 'energetic' ? 26 : p === 'cheerful' ? 12 : 0) + (npc.age > 62 ? -22 : 0) + noise();
+
+  const parkWalkScore =
+    (daytime && !onShift ? 38 : daytime ? 22 : -30) + (p === 'curious' || p === 'calm' ? 14 : 0) + (100 - n.happiness) * 0.35 + noise();
 
   const shopScore =
     (npc.money > 110 && n.hunger > 42 && hour >= 9 && hour <= 20 ? 38 + (p === 'curious' ? 10 : 0) : 2) + noise();
 
   const candidates: Array<{ score: number; d: BrainDecision }> = [
     { score: sleepScore, d: { activity: 'sleep', targetKind: 'home', durationHours: isNight ? 5.5 : 2.0, reason: 'Resting at home' } },
-    {
-      score: eatScore,
-      d: {
-        activity: 'eat',
-        targetKind: npc.money > 95 && hour >= 9 && hour <= 20 && nextRand(npc) < 0.35 ? 'mart' : 'home',
-        durationHours: 0.75,
-        reason: n.hunger > 65 ? 'Very hungry — grabbing food' : 'Meal time',
-      },
-    },
+    { score: eatScore, d: { activity: 'eat', targetKind: npc.money > 95 && hour >= 9 && hour <= 20 && nextRand(npc) < 0.35 ? 'mart' : 'home', durationHours: 0.75, reason: n.hunger > 65 ? 'Very hungry — grabbing food' : 'Meal time' } },
     { score: workScore, d: { activity: 'work', targetKind: 'work', durationHours: 2.2, reason: `Working as ${npc.occupation}` } },
-    { score: socialScore, d: { activity: 'socialize', targetKind: hour < 19 ? 'square' : 'park', durationHours: 1.2, reason: 'Meeting neighbors' } },
-    { score: leisureScore, d: { activity: 'leisure', targetKind: nextRand(npc) < 0.55 ? 'park' : 'square', durationHours: 1.1, reason: 'Taking a walk outdoors' } },
+    { score: socialScore, d: { activity: 'socialize', targetKind: hour < 19 ? 'square' : 'park', durationHours: 1.2, reason: 'Chatting with neighbors' } },
+    { score: benchScore, d: { activity: 'sit_bench', targetKind: 'park', durationHours: 0.9, reason: 'Relaxing on a bench' } },
+    { score: jogScore, d: { activity: 'jog', targetKind: 'square', durationHours: 0.85, reason: 'Jogging around town' } },
+    { score: parkWalkScore, d: { activity: 'park_walk', targetKind: 'park', durationHours: 1.0, reason: 'Strolling through the park' } },
     { score: shopScore, d: { activity: 'shop', targetKind: 'mart', durationHours: 0.9, reason: 'Shopping at Vij Mart' } },
   ];
 

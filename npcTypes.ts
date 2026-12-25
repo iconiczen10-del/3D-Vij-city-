@@ -4,7 +4,11 @@ export type NpcPersonality =
   | 'frugal' | 'cheerful' | 'reserved' | 'energetic';
 
 export type NpcActivity =
-  | 'sleep' | 'eat' | 'work' | 'socialize' | 'leisure' | 'shop' | 'commute' | 'idle' | 'flee';
+  | 'sleep' | 'eat' | 'work' | 'socialize' | 'leisure' | 'shop'
+  | 'commute' | 'idle' | 'flee' | 'sit_bench' | 'jog' | 'park_walk' | 'stumble';
+
+export type NpcPose =
+  | 'stand' | 'walk' | 'sleep' | 'sit' | 'work' | 'eat' | 'shop' | 'chat' | 'jog' | 'stumble' | 'flee';
 
 export type NpcRelationKind = 'family' | 'coworker' | 'friend' | 'close_friend' | 'acquaintance';
 
@@ -42,6 +46,8 @@ export interface NpcAppearance {
 export interface NpcWaypoint {
   x: number;
   z: number;
+  y?: number;
+  floor?: number;
 }
 
 export interface NpcAgent {
@@ -86,6 +92,14 @@ export interface NpcAgent {
   socialCooldown: number;
   lastEvent: string;
   fleeTimer?: number;
+  // Solid entity physics & pose state
+  vx?: number; vz?: number; radius?: number; mass?: number;
+  stumbleTimer?: number; stumbleDirX?: number; stumbleDirZ?: number;
+  pose?: NpcPose;
+  seatKey?: string | null;
+  targetFloor?: number;
+  targetY?: number;
+  targetYaw?: number;
   // Simulation bookkeeping
   decisionsMade: number;
   isMoving: boolean;
@@ -118,6 +132,10 @@ export interface NpcSimMetrics {
   sleepingCount: number;
   socializingCount: number;
   fleeingCount?: number;
+  sittingCount?: number;
+  joggingCount?: number;
+  stumblingCount?: number;
+  physicsOverlaps?: number;
   decisionsMade: number;
   pathfindsRun: number;
   totalRelations: number;
