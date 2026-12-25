@@ -1,4 +1,5 @@
-// minimap.ts — Fast 2D canvas minimap renderer for roads, square, park, 22 buildings, doors, and player arrow
+// minimap.ts — Fast 2D canvas minimap renderer for roads, parks, market, yards, 33 buildings, doors, and citizens
+import { EAST_PARK_BOUNDS, MARKET_BOUNDS, PWD_YARD_BOUNDS, VMC_PARKING_BOUNDS } from './townExpansionConfig';
 import type { BuildingCategory, TownPlan } from './types';
 
 function catColor(cat: BuildingCategory): string {
@@ -9,6 +10,7 @@ function catColor(cat: BuildingCategory): string {
   if (cat === 'hospital') return '#5ba8b8';
   if (cat === 'office') return '#59748c';
   if (cat === 'industrial') return '#9c8365';
+  if (cat === 'municipal') return '#2d7a8a';
   return '#d6ad3c';
 }
 
@@ -61,6 +63,16 @@ export function drawMinimap(
   ctx.strokeStyle = '#d4a336';
   ctx.lineWidth = 1;
   ctx.strokeRect(mx(plan.yard.minX), mz(plan.yard.minZ), (plan.yard.maxX - plan.yard.minX) * scale, (plan.yard.maxZ - plan.yard.minZ) * scale);
+
+  // Expansion zones: East Park, Market Plaza, PWD Yard, VMC Parking
+  const drawZone = (z: { minX: number; maxX: number; minZ: number; maxZ: number }, color: string) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(mx(z.minX), mz(z.minZ), (z.maxX - z.minX) * scale, (z.maxZ - z.minZ) * scale);
+  };
+  drawZone(EAST_PARK_BOUNDS, '#365836');
+  drawZone(MARKET_BOUNDS, '#7c7263');
+  drawZone(PWD_YARD_BOUNDS, '#555a5e');
+  drawZone(VMC_PARKING_BOUNDS, '#444a50');
 
   // Roads
   ctx.fillStyle = '#3a4046';

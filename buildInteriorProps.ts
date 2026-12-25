@@ -57,7 +57,7 @@ export function buildDoorsAndSwitches(
     if (d.isExterior && !d.label.includes('Vault')) {
       const style = hashStr(b.id) % 4;
       const cx = d.width * 0.5;
-      if (b.category === 'industrial' || b.category === 'utility') {
+      if (b.category === 'industrial' || b.category === 'utility' || b.kind === 'vmc_pwd') {
         const barMat = mats.darkMetal;
         for (const ry of [0.55, 1.1, 1.65]) {
           const rib = new THREE.Mesh(new THREE.BoxGeometry(d.width * 0.86, 0.09, 0.03), barMat);
@@ -67,7 +67,7 @@ export function buildDoorsAndSwitches(
         const kick = new THREE.Mesh(new THREE.BoxGeometry(d.width - 0.04, 0.24, 0.025), mats.hazard);
         kick.position.set(cx, 0.14, 0.042);
         hinge.add(kick);
-      } else if (b.category === 'shop' || b.category === 'office' || b.category === 'bank' || b.category === 'hospital') {
+      } else if (b.category === 'shop' || b.category === 'office' || b.category === 'bank' || b.category === 'hospital' || b.category === 'municipal') {
         const pane = new THREE.Mesh(new THREE.BoxGeometry(d.width * 0.58, leafH * 0.44, 0.025), mats.winDay);
         pane.position.set(cx, leafH * 0.64, 0.042);
         const kick = new THREE.Mesh(new THREE.BoxGeometry(d.width * 0.92, 0.28, 0.022), mats.galvMetal);

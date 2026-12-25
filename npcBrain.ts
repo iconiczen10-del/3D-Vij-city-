@@ -19,7 +19,7 @@ export interface DecisionContext {
   isRaining?: boolean;
 }
 
-const SUNDAY_CLOSED_BUILDINGS = new Set(['school', 'vijtech', 'vij_capital', 'vij_bank']);
+const SUNDAY_CLOSED_BUILDINGS = new Set(['school', 'vijtech', 'vij_capital', 'vij_bank', 'vmc_hq', 'vmc_pwd']);
 
 export function isWorkplaceClosedSunday(workId: string | null): boolean {
   return !!workId && SUNDAY_CLOSED_BUILDINGS.has(workId);

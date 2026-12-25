@@ -54,6 +54,7 @@ export function createCollapseManager(
     if (e.state === 'collapsed') return;
     e.state = 'collapsed';
     e.building.collapsed = true;
+    e.rootGroup.userData.collapsed = true;
     e.rootGroup.visible = false;
     if (e.interiorGroup) e.interiorGroup.visible = false;
     if (!e.rubbleGroup) {

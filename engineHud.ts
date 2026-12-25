@@ -56,5 +56,6 @@ export function buildHudSnapshot(
     date,
     weather: weather ? { ...weather, forecast: weather.forecast.map((d) => ({ ...d })) } : undefined,
     supply: npcSim.supply.snapshot(_timeSeconds),
+    vmc: npcSim.vmc.snapshot(),
   };
 }

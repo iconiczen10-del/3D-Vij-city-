@@ -1,4 +1,4 @@
-# AI-PLAY.md — Vij Town (v0.3.0)
+# AI-PLAY.md — Vij Town (v0.4.0)
 
 Guide for automated testers and AI agents exploring **Vij Town** in headless mode.
 
@@ -17,9 +17,9 @@ Headless mode automatically bypasses the "Tap to play" fullscreen start screen s
 
 ### `window.game.observe()`
 Returns plain JSON describing the current state:
-- `version`: `"0.3.0"`
+- `version`: `"0.4.0"`
 - `seed`: active town seed
-- `citizens`: `30` persistent citizens
+- `citizens`: `50` persistent citizens
 - `time`: `{ seconds, formatted, phase, day, speed, paused }`
 - `player`: `{ x, y, z, floor, yaw, pitch }` (first-person SimGod, eye height `1.66 m` above `y`)
 - `insideBuilding`: `null` outdoors, or `{ buildingId, buildingName, roomName, roomId, floor, lightOn }`
@@ -27,7 +27,7 @@ Returns plain JSON describing the current state:
 - `actionSwitch`: nearest room light switch within reach (`{ id, roomName, lightOn }`) or `null`
 - `nearDoor`: closest exterior building door within `6.5 m` (or `null`)
 - `nearby`: 5 nearest buildings sorted by distance to their front door
-- `buildings`: all 22 buildings with `id`, `name`, `category`, `floors`, `residentCapacity`, `rooms[]`, and `door`
+- `buildings`: all 33 buildings with `id`, `name`, `category`, `floors`, `residentCapacity`, `rooms[]`, and `door`
 
 ### `window.game.walkTo(target)`
 Walks the player step-by-step using collision-aware navigation to a building ID/name, `"square"`, `"park"`, `"yard"`, or `{ x, z }`.
@@ -49,11 +49,11 @@ Advances game time deterministically (`720` seconds = 1 full game day), updates 
 
 ### `window.game.check()`
 Verifies:
-- All 22 building footprints have zero overlaps
-- All 14 homes sum to `35` resident capacity
-- All 22 exterior front doors are reachable from spawn
+- All 33 building footprints have zero overlaps
+- All 20 homes sum to `51` resident capacity
+- All 33 exterior front doors are reachable from spawn
 - Every exterior and interior door opens/closes cleanly (`doorsFailedToOpen`)
-- Every room on every floor of all 22 buildings is reachable (`unreachableRooms`) and furnished (`furnishedRooms`, `totalFurniture`, `furnitureColliders`, `activityAnchors`)
+- Every room on every floor of all 33 buildings (`171` rooms) is reachable (`unreachableRooms`) and furnished (`furnishedRooms`, `totalFurniture`, `furnitureColliders`, `activityAnchors`)
 - Spawn and door approaches have zero stuck spots
 - Zero runtime errors captured since boot
 
@@ -61,10 +61,14 @@ Verifies:
 Returns live **Render Engine v1.0** telemetry (`totalObjects`, `visibleObjects`, `frustumCulled`, `occlusionCulled`, `interiorCulled`, `drawCalls`, `instancedMeshCount`, `instanceCount`, `triangles`, `fps`, `frameTimeMs`, `cullCpuMs`).
 
 ### `window.game.npcs()` / `window.game.npc(id)` / `window.game.npcStats()`
-Inspects the **30 persistent autonomous citizens** (`npcs()` returns summaries, `npc(id)` returns full snapshot with needs and top relationships, `npcStats()` returns live simulation and rendered counts).
+Inspects the **50 persistent autonomous citizens** (`npcs()` returns summaries, `npc(id)` returns full snapshot with needs and top relationships, `npcStats()` returns live simulation and rendered counts).
 
 ### `window.game.setTool(mode)` / `window.game.breakAt(x, z, radius?, dmg?)` / `window.game.damageBuilding(id, amount?)` / `window.game.breakableStats()`
 Controls **Breakable Engine v1.0** (`mode`: `"hand" | "hammer" | "force"`), fires shockwave blasts, damages or collapses buildings into rubble (including **GJ Electricity** blackout), and returns live stats (`tool`, `powerOnline`, `totalTargets`, `brokenCount`, `damagedBuildings`, `collapsedBuildings`, `activeDebris`, `activeDust`, `debrisRecycled`, `blackoutTriggered`).
+
+### `window.game.vmc()` / `window.game.expansionCheck()`
+- `vmc()` returns the independent Vij Municipal Corporation treasury snapshot (`accountId`, `bankBuildingId`, `balance`, `totalIncome`, `totalExpenses`, `balanceOk`, `recentTx`, `permitsApproved`, `permitsRevoked`, `roadsAvgCondition`, `wasteAvgFill`, `openComplaints`, `resolvedComplaints`, `powerCoordinated`, `staffCount`, `serviceVisits`).
+- `expansionCheck()` verifies all 33 buildings have zero AABB overlaps, both VMC buildings (`vmc_hq` with 6+ rooms, `vmc_pwd` with 3+ rooms) exist and have reachable doors from spawn, expansion roads connect cleanly, citizen count is `50`, municipal staff are assigned, and the VMC ledger balances exactly.
 
 ### `window.game.supply()` / `date()` / `weather()` / `skipDays(days)` / `setSpeed(speed)` / `setWeather(condition)`
 Returns the live Food Pack supply chain snapshot (shelf/dock/raw/finished/in-transit stock, Mart & Industries accounts, debt, chaos status, open order, worker tasks, and conservation checks), calendar snapshot, weather snapshot, and deterministic time/weather controls.

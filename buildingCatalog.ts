@@ -1,4 +1,4 @@
-// buildingCatalog.ts — Specifications for all 22 buildings (14 homes = 35 residents, 8 town buildings)
+// buildingCatalog.ts — Specifications for base 22 buildings (14 homes = 35 residents, 8 town buildings); extended by townExpansionConfig.ts to 33 total
 import type { BuildingCategory, Facing, RoofType, WallStyle } from './types';
 
 export interface HomeTemplate {

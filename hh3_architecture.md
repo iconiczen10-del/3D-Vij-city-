@@ -1,4 +1,4 @@
-<!-- hh3_architecture.md — Development architecture specification and flat-root module map for Vij Town (v0.3.0) -->
+<!-- hh3_architecture.md — Development architecture specification and flat-root module map for Vij Town (v0.4.0) -->
 # HH3 ARCHITECTURE — Version 1.0
 
 Internal development documentation only. Do not expose HH3 terminology, rules, or methodology details in end-user UI, help screens, about pages, logs, or error messages.
@@ -42,7 +42,7 @@ The application must run without external network access.
 
 ---
 
-## Vij Town Project Architecture (`v0.3.0`)
+## Vij Town Project Architecture (`v0.4.0`)
 
 ### Entry, UI & Viewport
 - `index.html` — HTML entry point, viewport meta, safe-area config (exempt from 150-line cap).
@@ -59,11 +59,12 @@ The application must run without external network access.
 - `minimap.ts` — 2D Canvas live town minimap renderer with outdoor citizen dots.
 
 ### Core Config, State & Town Generation
-- `version.ts` — Single source of truth (`APP_NAME`, `APP_VERSION = '0.3.0'`, `DAY_DURATION_SECONDS`, `DEFAULT_SEED`).
+- `version.ts` — Single source of truth (`APP_NAME`, `APP_VERSION = '0.4.0'`, `DAY_DURATION_SECONDS`, `DEFAULT_SEED`).
 - `types.ts` — Shared TypeScript interfaces for town layout, buildings, colliders, and HUD snapshots.
 - `rng.ts` — Seeded deterministic PRNG.
 - `townConfig.ts` — Road grid, square, park, and yard layout constants.
-- `buildingCatalog.ts` — Specifications for all 22 buildings (14 homes = 35 residents + 8 civic/office/utility).
+- `townExpansionConfig.ts` — East expansion roads, Municipal District (`vmc_hq`, `vmc_pwd`), 3 new shops, 6 new homes, Market Plaza, East Park, field sites, and signs.
+- `buildingCatalog.ts` — Specifications for original 22 buildings (extended to 33 total with 51 resident slots).
 - `townFacing.ts` — Building facing and front-door coordinate helpers.
 - `townExtras.ts` — Deterministic tree, lamp, bench, and flower placement.
 - `townLayout.ts` — Seeded town plan generator and collider registry.
@@ -72,6 +73,7 @@ The application must run without external network access.
 - `interiorTypes.ts` — Data types for rooms, walls, openings, cutouts, stairs, and doors.
 - `interiorRooms.ts` — Seed-varied room partition templates for homes.
 - `interiorCivicRooms.ts` — Room layouts for Vij Mart, Bank, School, Hospital, Offices, and GJ Electricity.
+- `interiorVmcRooms.ts` — Room layouts for Vij Municipal Corp. HQ (2 floors) and Public Works Dept. (1 floor).
 - `interiorBuilder.ts` — Wall segments, window/door openings, multi-floor stairs, and slab cutouts.
 - `floorHeight.ts` — Multi-floor world/local transforms, stair elevation sampling, interior wall collision.
 - `collision.ts` — Sliding collision against outdoor props, hollow shells, interior walls, and closed doors.
@@ -79,15 +81,16 @@ The application must run without external network access.
 - `playerController.ts` — First-person movement, joystick/keyboard input, look deltas, nearest door lookup.
 - `interiorCull.ts` — Dynamic interior visibility culling (inside, open doors, closest 2 in view).
 - `interiorRuntime.ts` — Door swing animation, shared-material light switches, PointLight pool, tap raycasting.
-- `interiorCheck.ts` — Reachability, door-open, and furniture clearance verification across all 22 buildings and 125 rooms.
-- `furnitureTypes.ts`, `furnitureHome.ts`, `furnitureCivic.ts`, `furniturePlanner.ts` — Contracts, residential/civic room layouts, and exclusion-zone planner reserving doors, switches, and stairs.
+- `interiorCheck.ts` — Reachability, door-open, and furniture clearance verification across all buildings and rooms.
+- `furnitureTypes.ts`, `furnitureHome.ts`, `furnitureCivic.ts`, `furnitureVmc.ts`, `furniturePlanner.ts` — Contracts, residential/civic/municipal room layouts, and exclusion-zone planner reserving doors, switches, and stairs.
 - `furnitureMeshHome.ts`, `furnitureMeshCivic.ts`, `furnitureBuilder.ts` — Composite multi-part procedural furnishings merged by material inside cullable interiors with tap inspection.
 
 ### NPC Engine 1.0 (Decoupled Citizen Simulation & Rendering)
-- `npcTypes.ts`, `npcRoles.ts`, `npcRoster.ts` — Contracts, role/palette tables, and deterministic generator for 30 persistent citizens, households, and initial relationships.
+- `npcTypes.ts`, `npcRoles.ts`, `npcRoster.ts` — Contracts, role/palette tables, and deterministic generator for 50 persistent citizens (original 30 preserved + 20 expansion/VMC citizens), households, and initial relationships.
 - `npcBrain.ts`, `npcSocial.ts`, `npcPanic.ts` — Utility AI decision brain, need progression, proximity chats, panic fleeing, and collapse eviction.
 - `npcNavigation.ts`, `npcSimulation.ts` — Pathfinder-backed travel, building entry/exit, staggered AI ticks, and simulation metrics.
 - `npcModel.ts`, `npcRenderer.ts` — Shared-geometry articulated 3D citizen rigs, animation LOD, frustum/interior culling bridge, and tap raycasting.
+- `vmcTypes.ts`, `vmcEconomyRecords.ts`, `vmcEconomy.ts`, `vmcSimulation.ts`, `VmcPanel.tsx` — Independent Vij Municipal Corporation treasury (`vmc_treasury` via `vij_bank`), property taxes, permits, payroll, maintenance/waste field rounds, citizen service visits, and top-bar VMC popover.
 - `supplyTypes.ts`, `supplyAnchors.ts`, `supplyWorkers.ts`, `supplySteps.ts`, `supplyChain.ts` — Data-driven Food Pack supply chain linking Vij Industries and Vij Mart with shift/need/rain/panic/collapse guardrails, 4-hour raw supplier orders, exact conservation checks, and insolvency chaos.
 - `supplyVisuals.ts`, `SupplyPanel.tsx` — 3D gate/workbench/dock/carried crates, dynamic Mart shelf fill, and compact top-bar Supply popover.
 - `calendarSystem.ts`, `weatherSystem.ts`, `weatherVisuals.ts`, `CalendarWeatherPanels.tsx` — 40-day seasonal calendar, deterministic temperate weather, rain/clouds/puddles/lightning, and Calendar/Weather/SimGod popovers.
@@ -113,11 +116,12 @@ The application must run without external network access.
 - `materialLib.ts` — Shared PBR material cache and night emissive updates.
 - `buildGround.ts` — Terrain, hills, merged roads, markings, crosswalks, walkways, square, pond, yard pad.
 - `buildWallOpening.ts`, `buildInteriorMesh.ts`, `buildInteriorProps.ts` — Punched shells, merged interiors, hinged doors, switches.
-- `buildRoofs.ts`, `buildOpenings.ts`, `buildHomes.ts`, `buildCivic.ts`, `buildCommercial.ts`, `buildPowerPlant.ts` — Building exteriors and fenced gas plant yard.
+- `buildRoofs.ts`, `buildOpenings.ts`, `buildHomes.ts`, `buildCivic.ts`, `buildCommercial.ts`, `buildPowerPlant.ts`, `buildVmc.ts`, `buildExpansionWorld.ts` — Building exteriors, VMC HQ & PWD, expansion shops, Market Plaza, East Park, parking bays, signs, waste bins, and fenced gas plant yard.
 - `buildTrees.ts`, `buildProps.ts`, `buildWorld.ts` — Instanced vegetation/lamps/benches/flowers/shrubs and grouped town assembly.
 
 ### Headless Verification & Build
 - `headlessChecks.ts` — Overlap, reachability, interior, door, and stuck-spot verification.
+- `headlessExpansion.ts` — VMC treasury, road connectivity, 33-building overlap, and 50-citizen expansion checks.
 - `headlessActions.ts` — `enter`, `exit`, `openDoor`, `closeDoor`, `switchLight` automation actions.
 - `headlessApi.ts` — Exposes `window.game` when `?headless` is present.
 - `AI-PLAY.md` — Automated tester guide.

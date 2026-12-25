@@ -3,7 +3,7 @@ import type { BuildingInteriorData } from './interiorTypes';
 import type { NpcInspectorSnapshot } from './npcTypes';
 import type { RenderStatsSnapshot } from './renderStats';
 export type QualityLevel = 'low' | 'medium' | 'high';
-export type BuildingCategory = 'home' | 'shop' | 'bank' | 'school' | 'hospital' | 'office' | 'industrial' | 'utility';
+export type BuildingCategory = 'home' | 'shop' | 'bank' | 'school' | 'hospital' | 'office' | 'industrial' | 'utility' | 'municipal';
 export type RoofType = 'gable' | 'hip' | 'flat' | 'sawtooth' | 'pediment';
 export type Facing = 'N' | 'S' | 'E' | 'W';
 export type WallStyle = 'brick' | 'plaster' | 'concrete' | 'panel' | 'stone';
@@ -89,4 +89,5 @@ export interface HudSnapshot {
   date?: import('./calendarSystem').CalendarSnapshot;
   weather?: import('./weatherSystem').WeatherSnapshot;
   supply?: import('./supplyTypes').SupplySnapshot;
+  vmc?: import('./vmcTypes').VmcSnapshot;
 }

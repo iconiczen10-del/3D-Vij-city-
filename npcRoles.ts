@@ -57,3 +57,31 @@ export const ROLE_POOL: RoleTemplate[] = [
   { title: 'Power Engineer', buildingId: 'gj_electricity', shiftStart: 8, shiftEnd: 16.5, payBias: 360 },
   { title: 'Safety Officer', buildingId: 'gj_electricity', shiftStart: 9, shiftEnd: 17, payBias: 190 },
 ];
+
+export const EXPANSION_FIRST_NAMES = [
+  'Aditya', 'Kavya', 'Harsh', 'Sneha', 'Manav', 'Pooja', 'Siddharth', 'Riya', 'Kunal', 'Nisha',
+  'Varun', 'Asha', 'Deepak', 'Tanvi', 'Gaurav', 'Shreya', 'Pranav', 'Divya', 'Rajesh', 'Simran',
+];
+
+export const EXPANSION_ROLE_POOL: RoleTemplate[] = [
+  { title: 'Commissioner', buildingId: 'vmc_hq', shiftStart: 9, shiftEnd: 17.5, payBias: 560 },
+  { title: 'Municipal Officer', buildingId: 'vmc_hq', shiftStart: 8.5, shiftEnd: 17, payBias: 240 },
+  { title: 'Admin Clerk', buildingId: 'vmc_hq', shiftStart: 9, shiftEnd: 17, payBias: 80 },
+  { title: 'Records Officer', buildingId: 'vmc_hq', shiftStart: 9, shiftEnd: 17, payBias: 150 },
+  { title: 'Permit Inspector', buildingId: 'vmc_hq', shiftStart: 8.5, shiftEnd: 16.5, payBias: 190 },
+  { title: 'Civil Engineer', buildingId: 'vmc_pwd', shiftStart: 8, shiftEnd: 16.5, payBias: 310 },
+  { title: 'Road Engineer', buildingId: 'vmc_pwd', shiftStart: 7.5, shiftEnd: 16, payBias: 280 },
+  { title: 'Maint. Worker', buildingId: 'vmc_pwd', shiftStart: 7, shiftEnd: 15.5, payBias: 60 },
+  { title: 'Maint. Worker', buildingId: 'vmc_pwd', shiftStart: 7.5, shiftEnd: 16, payBias: 60 },
+  { title: 'Maint. Worker', buildingId: 'vmc_pwd', shiftStart: 8, shiftEnd: 16.5, payBias: 60 },
+  { title: 'Sanitation Worker', buildingId: 'vmc_pwd', shiftStart: 6.5, shiftEnd: 14.5, payBias: 40 },
+  { title: 'Sanitation Worker', buildingId: 'vmc_pwd', shiftStart: 7, shiftEnd: 15, payBias: 40 },
+  { title: 'Sanitation Worker', buildingId: 'vmc_pwd', shiftStart: 8, shiftEnd: 16, payBias: 40 },
+  { title: 'Baker', buildingId: 'shop_bakery', shiftStart: 6.5, shiftEnd: 15, payBias: 70 },
+  { title: 'Hardware Clerk', buildingId: 'shop_hardware', shiftStart: 8.5, shiftEnd: 17.5, payBias: 90 },
+  { title: 'Pharmacist', buildingId: 'shop_pharmacy', shiftStart: 9, shiftEnd: 18, payBias: 260 },
+  { title: 'Market Vendor', buildingId: 'shop_bakery', shiftStart: 8, shiftEnd: 17, payBias: 40 },
+  { title: 'Market Vendor', buildingId: 'shop_hardware', shiftStart: 8.5, shiftEnd: 17.5, payBias: 40 },
+  { title: 'Market Vendor', buildingId: 'shop_pharmacy', shiftStart: 9, shiftEnd: 18, payBias: 40 },
+  { title: 'Park Keeper', buildingId: 'vmc_pwd', shiftStart: 7, shiftEnd: 15.5, payBias: 50 },
+];

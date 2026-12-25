@@ -269,6 +269,7 @@ export function createTownEngine(
         stepPlayer(player, plan, subDt);
         npcSim.stepPhysics(player, subDt);
       }
+      npcSim.setPowerOnline(breakable.powerOnline);
       npcSim.step(gameDt, dt, cal.timeOfDay01, { isSunday: cal.isSunday, isRaining: weather.state.isRaining }, timeSeconds);
       breakable.update(dt);
     }
@@ -287,6 +288,7 @@ export function createTownEngine(
       elapsedSec += stepSec;
       weather.update(timeSeconds, stepSec, stepSec);
       const cal = getCalendarSnapshot(timeSeconds);
+      npcSim.setPowerOnline(breakable.powerOnline);
       npcSim.step(stepSec, stepSec, cal.timeOfDay01, { isSunday: cal.isSunday, isRaining: weather.state.isRaining }, timeSeconds);
       npcSim.stepPhysics(null, stepSec);
       rem -= stepSec;

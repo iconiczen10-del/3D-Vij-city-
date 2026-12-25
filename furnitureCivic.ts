@@ -1,5 +1,6 @@
-// furnitureCivic.ts — Seeded furniture blueprints for Vij Mart, Bank, School, Hospital, Offices, and GJ Electricity
+// furnitureCivic.ts — Seeded furniture blueprints for Vij Mart, Bank, School, Hospital, VMC, Offices, and GJ Electricity
 import type { PlaceFn } from './furnitureHome';
+import { furnishMunicipalRoom } from './furnitureVmc';
 import type { RoomData } from './interiorTypes';
 import type { Rng } from './rng';
 
@@ -102,6 +103,11 @@ export function furnishCivicRoom(category: string, rm: RoomData, rng: Rng, place
       }
       if (rd > 3.2) place(rm, 'workbench', cx, rm.maxZ - 0.78, 1.7, 0.68, Math.PI, true, 'Maintenance Bench');
     }
+    return;
+  }
+
+  if (category === 'municipal') {
+    furnishMunicipalRoom(rm, place);
     return;
   }
 

@@ -1,4 +1,4 @@
-// buildWorld.ts — Assembles ground, 22 grouped cullable buildings, instanced shrubs/props, and registers Render Engine v1.0
+// buildWorld.ts — Assembles ground, 33 grouped cullable buildings, instanced shrubs/props, and registers Render Engine v1.0
 import * as THREE from 'three';
 import { buildBuildingDetails, type BuildingDetailHandle } from './buildBuildingDetails';
 import type { WeatheringMaterials } from './buildingWeathering';
@@ -7,8 +7,10 @@ import { buildCommercialMesh } from './buildCommercial';
 import { buildGround } from './buildGround';
 import { buildHomeMesh } from './buildHomes';
 import { buildInteriorMesh, type BuildingCullEntry, type DoorMeshBinding, type FurnitureHitBinding, type SwitchMeshBinding } from './buildInteriorMesh';
+import { buildExpansionWorld } from './buildExpansionWorld';
 import { buildPowerPlantMesh } from './buildPowerPlant';
 import { buildProps } from './buildProps';
+import { buildExpansionShopMesh, buildVmcMesh } from './buildVmc';
 import type { InstanceTransform } from './instancedRenderingManager';
 import type { MaterialLib } from './materialLib';
 import type { RenderEngine } from './renderEngine';
@@ -78,6 +80,8 @@ export function populateWorldGroup(
         shrubItems.push({ x: b.x + lx * c + localZ * s, y: 0.31, z: b.z - lx * s + localZ * c, ry: b.rotY });
       }
     } else if (b.category === 'utility') bGroup.add(buildPowerPlantMesh(b, plan, mats));
+    else if (b.kind === 'vmc_hq' || b.kind === 'vmc_pwd') bGroup.add(buildVmcMesh(b, mats));
+    else if (b.kind === 'bakery' || b.kind === 'hardware' || b.kind === 'pharmacy') bGroup.add(buildExpansionShopMesh(b, mats));
     else if (b.category === 'office' || b.category === 'industrial') bGroup.add(buildCommercialMesh(b, mats));
     else bGroup.add(buildCivicMesh(b, mats));
 
@@ -92,7 +96,7 @@ export function populateWorldGroup(
     renderEngine?.frustum.registerObject(b.id, bGroup, 'building', { occluderId: b.id });
   }
 
-  // All 28 home front shrubs rendered in a single instanced draw call
+  // All 40 home front shrubs rendered in a single instanced draw call
   if (shrubItems.length > 0) {
     const shrubGeo = new THREE.BoxGeometry(1.1, 0.62, 0.65);
     const shrubMat = mats.solid('#496a39', 0.92, 0.0);
@@ -111,6 +115,7 @@ export function populateWorldGroup(
   }
 
   const builtProps = buildProps(plan, mats, group, renderEngine);
+  buildExpansionWorld(plan, mats, group);
   renderEngine?.configureWorld(plan.buildings, cullEntries);
   return {
     doors, switches, cullEntries, furnitureHits, buildingRigs,

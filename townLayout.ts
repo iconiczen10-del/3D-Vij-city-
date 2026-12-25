@@ -1,4 +1,4 @@
-// townLayout.ts — Deterministic seeded generator for all 22 buildings, roads, square, park, and colliders
+// townLayout.ts — Deterministic seeded generator for all 33 buildings, roads, square, park, and colliders
 import { createRng } from './rng';
 import { CIVIC_BUILDINGS, HOME_SLOTS, HOME_TEMPLATES } from './buildingCatalog';
 import {
@@ -6,6 +6,7 @@ import {
   PARK_BOUNDS, SQUARE_BOUNDS, SPAWN_POINT, TOWN_ROADS, WORLD_BOUNDS, YARD_BOUNDS,
 } from './townConfig';
 import { generateBuildingInterior } from './interiorBuilder';
+import { EXPANSION_HOMES, EXPANSION_SHOPS, MUNICIPAL_SPECS } from './townExpansionConfig';
 import { populateTownExtras } from './townExtras';
 import { makeBuildingEntry } from './townFacing';
 import type { BuildingData, ColliderBox, TownPlan } from './types';
@@ -15,7 +16,7 @@ export function generateTown(seed: number): TownPlan {
   const buildings: BuildingData[] = [];
   const collidersBox: ColliderBox[] = [];
 
-  for (const spec of CIVIC_BUILDINGS) {
+  for (const spec of [...CIVIC_BUILDINGS, ...MUNICIPAL_SPECS, ...EXPANSION_SHOPS]) {
     const b = makeBuildingEntry(
       spec.id, spec.name, spec.category, spec.kind,
       spec.x, spec.z, spec.w, spec.d, spec.facing,
@@ -51,6 +52,20 @@ export function generateTown(seed: number): TownPlan {
     buildings.push(b);
     collidersBox.push({ id: b.id, kind: 'building', minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ });
   });
+
+  // Append 6 expansion homes deterministically without disturbing original home slot shuffling
+  for (const tpl of EXPANSION_HOMES) {
+    const wall = tpl.wallStyle === 'brick' ? rng.pick(HOME_WALL_BRICK) : rng.pick(HOME_WALL_PLASTER);
+    const b = makeBuildingEntry(
+      tpl.id, tpl.name, 'home', tpl.kind, tpl.x, tpl.z, tpl.w, tpl.d, tpl.facing,
+      tpl.floors, tpl.floorHeight, tpl.roofType, tpl.wallStyle, tpl.residentCapacity,
+      { wall, trim: rng.pick(HOME_TRIMS), roof: rng.pick(HOME_ROOFS), door: rng.pick(HOME_DOORS), accent: rng.pick(HOME_ACCENTS) },
+      rng.int(1, 999999),
+    );
+    b.interiorData = generateBuildingInterior(b);
+    buildings.push(b);
+    collidersBox.push({ id: b.id, kind: 'building', minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ });
+  }
 
   const plan: TownPlan = {
     seed, bounds: { ...WORLD_BOUNDS }, roads: TOWN_ROADS,

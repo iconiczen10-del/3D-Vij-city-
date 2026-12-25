@@ -157,7 +157,7 @@ export function buildBuildingDetails(
   if (!data) return { building: b, coreGroup, secondaryGroup };
 
   const rng = createRng(hashId(seed, b.id));
-  const typeKey = b.category === 'home' ? 'home' : b.category === 'shop' ? 'shop' : (b.category === 'industrial' || b.category === 'utility') ? 'industrial' : 'civic';
+  const typeKey = b.category === 'home' ? 'home' : b.category === 'shop' ? 'shop' : (b.category === 'industrial' || b.category === 'utility' || b.kind === 'vmc_pwd') ? 'industrial' : 'civic';
   const awningColor = rng.pick(AWNING_PALETTES[typeKey]);
   const tankColor = rng.pick(TANK_COLORS);
   const stripedAwning = typeKey === 'shop' || (typeKey === 'home' && rng.chance(0.45));
@@ -193,8 +193,8 @@ export function buildBuildingDetails(
   let acAdded = 0;
   const maxBalconies = typeKey === 'home' ? 2 : typeKey === 'shop' ? 1 : 0;
   const maxAc = typeKey === 'home' ? 2 : typeKey === 'industrial' ? 3 : 2;
-  const canBalcony = b.floors >= 2 && b.kind !== 'vij_capital' && b.kind !== 'bank' && b.kind !== 'hospital';
-  const skipFrontBalcony = b.kind === 'vijtech' || b.kind === 'school' || b.kind === 'mart';
+  const canBalcony = b.floors >= 2 && b.kind !== 'vij_capital' && b.kind !== 'bank' && b.kind !== 'hospital' && b.kind !== 'vmc_hq';
+  const skipFrontBalcony = b.kind === 'vijtech' || b.kind === 'school' || b.kind === 'mart' || b.kind === 'vmc_hq' || b.kind === 'vmc_pwd';
 
   for (const w of data.walls) {
     if (!w.isExterior) continue;
@@ -304,7 +304,7 @@ export function buildBuildingDetails(
 
       // Window awnings (keep clear of front ground porch canopies on homes/shops)
       const awningChance = typeKey === 'shop' ? 0.82 : typeKey === 'home' ? 0.44 : typeKey === 'civic' ? 0.3 : 0.25;
-      const skipFrontGround = isFront && winFloor === 0 && (typeKey === 'home' || b.kind === 'mart' || b.kind === 'school' || b.kind === 'bank' || b.kind === 'hospital');
+      const skipFrontGround = isFront && winFloor === 0 && (typeKey === 'home' || b.kind === 'mart' || b.kind === 'school' || b.kind === 'bank' || b.kind === 'hospital' || b.kind === 'vmc_hq' || b.kind === 'vmc_pwd' || b.kind === 'bakery' || b.kind === 'hardware' || b.kind === 'pharmacy');
       if (!placedBalconyHere && !skipFrontGround && wTop < baseY + w.height - 0.14 && rng.chance(awningChance)) {
         const awW = op.width + 0.28;
         const awD = typeKey === 'shop' ? 0.85 : 0.62;

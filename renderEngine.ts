@@ -81,6 +81,10 @@ export class RenderEngine {
     let visibleObjects = 0;
     for (let i = 0; i < entries.length; i++) {
       const e = entries[i];
+      if (e.object.userData.collapsed) {
+        e.object.visible = false;
+        continue;
+      }
       const show = e.inFrustum && !e.occluded;
       e.object.visible = show;
       if (show) visibleObjects++;

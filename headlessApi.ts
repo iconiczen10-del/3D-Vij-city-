@@ -6,6 +6,7 @@ import { createHeadlessActions } from './headlessActions';
 import type { ToolMode } from './breakableTypes';
 import { createHeadlessBreakable } from './headlessBreakable';
 import { findBuildingByQuery, runTownCheck } from './headlessChecks';
+import { runExpansionCheck } from './headlessExpansion';
 import { buildNavGrid, findPath } from './pathfinder';
 import { getNearestDoor } from './playerController';
 import { APP_VERSION } from './version';
@@ -20,6 +21,8 @@ declare global {
       date(): Record<string, unknown>;
       weather(): Record<string, unknown>;
       supply(): Record<string, unknown>;
+      vmc(): Record<string, unknown>;
+      expansionCheck(): Record<string, unknown>;
       setSpeed(speed: number): Record<string, unknown>;
       skipDays(days: number): Record<string, unknown>;
       setWeather(condition: string | null): Record<string, unknown>;
@@ -132,7 +135,7 @@ export function attachHeadlessApi(engine: TownEngine): () => void {
         rooms: b.interiorData?.rooms.map((r) => ({ id: r.id, name: r.name, floor: r.floor, lightOn: r.lightOn })) ?? [],
         door: { x: Number(b.door.x.toFixed(2)), z: Number(b.door.z.toFixed(2)) },
       })),
-      possibleActions: ['date', 'weather', 'supply', 'setSpeed', 'skipDays', 'setWeather', 'walkTo', 'enter', 'exit', 'openDoor', 'closeDoor', 'switchLight', 'step', 'check', 'screenshot'],
+      possibleActions: ['date', 'weather', 'supply', 'vmc', 'expansionCheck', 'setSpeed', 'skipDays', 'setWeather', 'walkTo', 'enter', 'exit', 'openDoor', 'closeDoor', 'switchLight', 'step', 'check', 'screenshot'],
     };
   };
 
@@ -187,6 +190,8 @@ export function attachHeadlessApi(engine: TownEngine): () => void {
     date: getDateObj,
     weather: getWeatherObj,
     supply: () => engine.npcSim.supply.snapshot(engine.timeSeconds) as unknown as Record<string, unknown>,
+    vmc: () => engine.npcSim.vmc.snapshot() as unknown as Record<string, unknown>,
+    expansionCheck: () => { ensureNav(); return runExpansionCheck(engine, nav); },
     setSpeed: (s: number) => {
       engine.setSpeed(s);
       return { ok: true, speed: engine.speed, paused: engine.paused };

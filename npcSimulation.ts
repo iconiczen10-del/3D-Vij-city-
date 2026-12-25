@@ -1,4 +1,4 @@
-// npcSimulation.ts — Independent NPE manager for 30 citizens, street life, slot claims, and solid physics
+// npcSimulation.ts — Independent NPE manager for 50 citizens, street life, slot claims, and solid physics
 import { applyNeedDrift, chooseNextDecision, isWorkplaceClosedSunday, type DecisionContext } from './npcBrain';
 import { clearBuildingSlots, releaseNpcSlot } from './npcIndoorPath';
 import { updateNpcMetrics } from './npcMetrics';
@@ -13,11 +13,12 @@ import { buildNavGrid, type NavGrid } from './pathfinder';
 import type { PlayerState } from './playerController';
 import { createSupplyChain, type SupplyChain } from './supplyChain';
 import { hasActiveSupplyTask, workerTaskSummary } from './supplyWorkers';
+import { createVmcSimulation, type VmcSimulation } from './vmcSimulation';
 import type { BuildingData, TownPlan } from './types';
 import { DAY_DURATION_SECONDS } from './version';
 
 export interface NpcSimulation {
-  readonly npcs: NpcAgent[]; readonly metrics: NpcSimMetrics; readonly supply: SupplyChain;
+  readonly npcs: NpcAgent[]; readonly metrics: NpcSimMetrics; readonly supply: SupplyChain; readonly vmc: VmcSimulation;
   step(gameSecondsDelta: number, realDtSec: number, timeOfDay01: number, ctx?: DecisionContext, timeSeconds?: number): void;
   stepPhysics(player: PlayerState | null, realDtSec: number, pvx?: number, pvz?: number): number;
   pushNpc(id: string, vx: number, vz: number): boolean;
@@ -26,6 +27,7 @@ export interface NpcSimulation {
   getSnapshot(id: string): NpcInspectorSnapshot | null;
   listSummaries(): Array<Record<string, unknown>>;
   setNavGrid(grid: NavGrid): void;
+  setPowerOnline(online: boolean): void;
 }
 const MAX_PATHFINDS_PER_TICK = 3; const AI_BATCH_SIZE = 5;
 
@@ -34,6 +36,8 @@ export function createNpcSimulation(plan: TownPlan, sharedNav?: NavGrid): NpcSim
   const byId = new Map<string, NpcAgent>(npcs.map((n) => [n.id, n]));
   const buildingMap = new Map<string, BuildingData>(plan.buildings.map((b) => [b.id, b]));
   const supply = createSupplyChain(npcs, buildingMap);
+  const vmc = createVmcSimulation(npcs, plan.buildings);
+  let powerOnline = true;
   const claimedSlots = new Map<string, string>();
   const seats = buildBenchSeats(plan); const jogLoop = buildJogLoop(plan);
   const parkLoop = buildParkLoop(plan); const chatSpots = buildChatSpots(plan);
@@ -92,7 +96,7 @@ export function createNpcSimulation(plan: TownPlan, sharedNav?: NavGrid): NpcSim
     // Immediately redirect citizens outdoors when rain starts (workers on a supply task keep going faster)
     if (rainStarted) {
       for (const npc of npcs) {
-        if (npc.activity !== 'flee' && (npc.stumbleTimer ?? 0) <= 0 && npc.locationKind === 'exterior' && !hasActiveSupplyTask(npc)) {
+        if (npc.activity !== 'flee' && (npc.stumbleTimer ?? 0) <= 0 && npc.locationKind === 'exterior' && !hasActiveSupplyTask(npc) && !vmc.isNpcOnDuty(npc)) {
           assignDecision(npc, hour, ctx);
         }
       }
@@ -106,12 +110,14 @@ export function createNpcSimulation(plan: TownPlan, sharedNav?: NavGrid): NpcSim
     }
 
     supply.step(gameSecondsDelta, simTimeFallback, hour, isSunday);
+    const dayNum = Math.floor(simTimeFallback / DAY_DURATION_SECONDS) + 1;
+    vmc.step(gameHours, dayNum, hour, isSunday, powerOnline, buildingMap);
 
     const moveDt = Math.max(0, Math.min(20, gameSecondsDelta > 0 ? Math.max(realDtSec, gameSecondsDelta * 1.15) : 0));
     const batch = gameHours > 0.25 ? npcs.length : AI_BATCH_SIZE;
     for (let k = 0; k < batch; k++) {
       const npc = npcs[aiCursor % npcs.length]; aiCursor = (aiCursor + 1) % npcs.length;
-      if (npc.activity !== 'flee' && (npc.stumbleTimer ?? 0) <= 0 && npc.activityTimer <= 0 && !npc.isMoving && !hasActiveSupplyTask(npc)) {
+      if (npc.activity !== 'flee' && (npc.stumbleTimer ?? 0) <= 0 && npc.activityTimer <= 0 && !npc.isMoving && !hasActiveSupplyTask(npc) && !vmc.isNpcOnDuty(npc)) {
         assignDecision(npc, hour, ctx);
       }
     }
@@ -135,7 +141,7 @@ export function createNpcSimulation(plan: TownPlan, sharedNav?: NavGrid): NpcSim
         supply.onCitizenArrivedAtMart(npc);
       }
       if (arrived && (npc.activity === 'commute' || npc.activity === 'park_walk' || npc.activity === 'jog')) npc.activity = npc.intendedActivity;
-      if (npc.activityTimer <= 0 && !npc.isMoving && gameHours > 0.25 && !hasActiveSupplyTask(npc)) assignDecision(npc, hour, ctx);
+      if (npc.activityTimer <= 0 && !npc.isMoving && gameHours > 0.25 && !hasActiveSupplyTask(npc) && !vmc.isNpcOnDuty(npc)) assignDecision(npc, hour, ctx);
     }
     socialAccumHours += gameHours;
     if (socialAccumHours >= 0.08) { runSocialPass(npcs, socialAccumHours); socialAccumHours = 0; }
@@ -193,5 +199,5 @@ export function createNpcSimulation(plan: TownPlan, sharedNav?: NavGrid): NpcSim
     const b = buildingMap.get(buildingId);
     if (b) triggerPanic(b.x, b.z, 22, reason, 0.55);
   });
-  return { npcs, metrics, supply, step, stepPhysics, pushNpc, triggerPanic, getById: (id) => byId.get(id), getSnapshot, listSummaries, setNavGrid: (g) => { nav = g; } };
+  return { npcs, metrics, supply, vmc, step, stepPhysics, pushNpc, triggerPanic, getById: (id) => byId.get(id), getSnapshot, listSummaries, setNavGrid: (g) => { nav = g; }, setPowerOnline: (o) => { powerOnline = o; } };
 }

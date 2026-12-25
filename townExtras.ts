@@ -1,5 +1,6 @@
 // townExtras.ts — Seeded placement of trees, lamps, benches, flowers, and yard colliders
 import { FLOWER_COLORS, TREE_TINTS, isOnRoadOrSidewalk } from './townConfig';
+import { EAST_PARK_BOUNDS, MARKET_BOUNDS, PWD_YARD_BOUNDS, VMC_PARKING_BOUNDS } from './townExpansionConfig';
 import type { Rng } from './rng';
 import type { TownPlan } from './types';
 
@@ -19,6 +20,9 @@ function isNearAnyDoor(plan: TownPlan, x: number, z: number, r: number): boolean
 function isClear(plan: TownPlan, x: number, z: number, pad: number): boolean {
   if (isOnRoadOrSidewalk(x, z, pad * 0.5)) return false;
   if (insideBox(x, z, plan.yard.minX, plan.yard.maxX, plan.yard.minZ, plan.yard.maxZ, pad)) return false;
+  if (insideBox(x, z, MARKET_BOUNDS.minX, MARKET_BOUNDS.maxX, MARKET_BOUNDS.minZ, MARKET_BOUNDS.maxZ, pad)) return false;
+  if (insideBox(x, z, PWD_YARD_BOUNDS.minX, PWD_YARD_BOUNDS.maxX, PWD_YARD_BOUNDS.minZ, PWD_YARD_BOUNDS.maxZ, pad)) return false;
+  if (insideBox(x, z, VMC_PARKING_BOUNDS.minX, VMC_PARKING_BOUNDS.maxX, VMC_PARKING_BOUNDS.minZ, VMC_PARKING_BOUNDS.maxZ, pad)) return false;
   if (isNearAnyDoor(plan, x, z, 3.2)) return false;
   for (const b of plan.buildings) {
     if (insideBox(x, z, b.minX, b.maxX, b.minZ, b.maxZ, pad)) return false;
@@ -86,6 +90,10 @@ export function populateTownExtras(plan: TownPlan, rng: Rng): void {
     [71.8, -56, -Math.PI / 2], [71.8, 0, -Math.PI / 2], [71.8, 56, -Math.PI / 2],
     [-46, -63.8, 0], [0, -63.8, 0], [46, -63.8, 0],
     [-46, 63.8, Math.PI], [0, 63.8, Math.PI], [46, 63.8, Math.PI],
+    // Expansion district streetlamps
+    [102.5, -45, Math.PI / 2], [102.5, 0, Math.PI / 2], [102.5, 45, Math.PI / 2],
+    [133, -27.2, 0], [133, 27.2, Math.PI], [133, 63.8, Math.PI], [133, -63.8, 0],
+    [152.8, -44, Math.PI / 2], [152.8, 0, Math.PI / 2], [152.8, 44, Math.PI / 2],
   ];
   streetPts.forEach(([lx, lz, rotY], i) => {
     if (!isNearAnyDoor(plan, lx, lz, 2.2)) {
@@ -123,19 +131,39 @@ export function populateTownExtras(plan: TownPlan, rng: Rng): void {
   for (let i = 0; i < 90; i++) {
     tryAddTree(rng.range(-98, 98), rng.range(-78, 78), rng.chance(0.35) ? 'pine' : 'broadleaf', 2.8, 0.85, 1.18);
   }
-  // Natural outer tree belt framing the horizon (outside playable bounds)
-  for (let i = 0; i < 76; i++) {
+  // East Community Park benches, corner lamps, trees & flowers
+  plan.benches.push(
+    { x: 126, z: -9, rotY: Math.PI / 2 }, { x: 142, z: -9, rotY: -Math.PI / 2 },
+    { x: 130.6, z: -5.2, rotY: Math.PI }, { x: 137.4, z: -12.8, rotY: 0 },
+  );
+  [[120, -5], [148, -5], [120, -13], [148, -13]].forEach(([lx, lz], i) => {
+    plan.lamps.push({ x: lx, z: lz, height: 4.1, style: 'park', rotY: 0 });
+    plan.collidersCircle.push({ id: `epl_${i}`, kind: 'lamp', x: lx, z: lz, r: 0.24 });
+  });
+  [[123, -6.2], [145, -6.2], [123, -11.8], [145, -11.8]].forEach(([x, z]) => {
+    if (!insideBox(x, z, EAST_PARK_BOUNDS.minX, EAST_PARK_BOUNDS.maxX, EAST_PARK_BOUNDS.minZ, EAST_PARK_BOUNDS.maxZ, -1)) return;
+    tryAddTree(x, z, 'broadleaf', 0.9, 0.85, 1.05);
+  });
+  // Natural outer tree belt framing the horizon (outside expanded playable bounds)
+  for (let i = 0; i < 88; i++) {
     const side = i % 4;
-    const x = side === 0 ? -113 - rng.range(0, 26) : side === 1 ? 113 + rng.range(0, 26) : rng.range(-126, 126);
-    const z = side === 2 ? -93 - rng.range(0, 26) : side === 3 ? 93 + rng.range(0, 26) : rng.range(-108, 108);
+    const x = side === 0 ? plan.bounds.minX - 9 - rng.range(0, 26)
+      : side === 1 ? plan.bounds.maxX + 9 + rng.range(0, 26)
+        : rng.range(plan.bounds.minX - 22, plan.bounds.maxX + 22);
+    const z = side === 2 ? plan.bounds.minZ - 9 - rng.range(0, 26)
+      : side === 3 ? plan.bounds.maxZ + 9 + rng.range(0, 26)
+        : rng.range(plan.bounds.minZ - 20, plan.bounds.maxZ + 20);
     plan.trees.push({ x, z, species: rng.chance(0.5) ? 'pine' : 'broadleaf', scale: rng.range(1.1, 1.75), rotY: rng.range(0, Math.PI * 2), tint: rng.pick(TREE_TINTS), radius: 0.5 });
   }
-  // Flower beds in park & square
+  // Flower beds in park, East Park & square
   for (let i = 0; i < 24; i++) {
     const fx = rng.range(park.minX + 3, park.maxX - 3);
     const fz = rng.range(park.minZ + 3, park.maxZ - 3);
     if (isClear(plan, fx, fz, 0.8)) plan.flowers.push({ x: fx, z: fz, color: rng.pick(FLOWER_COLORS), r: rng.range(0.55, 0.9) });
   }
+  [[129, -5.8], [139, -5.8], [129, -12.2], [139, -12.2]].forEach(([x, z]) => {
+    plan.flowers.push({ x, z, color: rng.pick(FLOWER_COLORS), r: 0.85 });
+  });
   [[-12.5, -4], [12.5, -4], [-12.5, 4], [12.5, 4]].forEach(([x, z]) => {
     plan.flowers.push({ x, z, color: rng.pick(FLOWER_COLORS), r: 1.0 });
   });

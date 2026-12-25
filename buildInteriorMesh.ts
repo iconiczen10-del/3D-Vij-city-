@@ -127,7 +127,7 @@ export function buildInteriorMesh(b: BuildingData, data: BuildingInteriorData, m
   const addIf = (p: THREE.Group, m: THREE.Mesh | null) => { if (m) p.add(m); return m; };
   addIf(shellGroup, buildMergedMesh(extWallGeos, extWallMat, true, true));
   addIf(shellGroup, buildMergedMesh(trimGeos, trimMat, false, true));
-  const useCoolWin = b.category === 'office' || b.category === 'hospital' || b.category === 'bank' || b.category === 'utility';
+  const useCoolWin = b.category === 'office' || b.category === 'hospital' || b.category === 'bank' || b.category === 'utility' || b.category === 'municipal';
   const windowMesh = addIf(shellGroup, buildMergedMesh(paneGeos, useCoolWin ? mats.extWindowCool : mats.extWindowWarm, false, false));
   addIf(interiorGroup, buildMergedMesh(inWallGeos, inWallMat, false, true));
   addIf(interiorGroup, buildMergedMesh(floorGeos, floorMat, false, true));
