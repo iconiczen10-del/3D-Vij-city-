@@ -1,50 +1,92 @@
-// HudTopBar.tsx — Compact top-right time speed controls, FPS readout, and Settings popover
+// HudTopBar.tsx — Compact top-right date/time, weather pill, speed controls (Pause/1x/5x/20x/50x), Calendar, Weather/SimGod, and Settings popovers
 import React, { useState } from 'react';
-import { Pause, Play, Settings2, RotateCw } from 'lucide-react';
+import { CalendarDays, Pause, Play, RotateCw, Settings2, Volume2, VolumeX } from 'lucide-react';
+import { CalendarPanel, WeatherGlyph, WeatherPanel } from './CalendarWeatherPanels';
+import type { AudioSettings } from './townAudio';
 import type { HudSnapshot, QualityLevel } from './types';
-import { APP_NAME, APP_VERSION } from './version';
+import { APP_NAME, APP_VERSION, SPEED_OPTIONS } from './version';
+import type { WeatherCondition } from './weatherSystem';
 
 interface HudTopBarProps {
   hud: HudSnapshot; quality: QualityLevel; seed: number; renderDebug: boolean;
+  audioSettings: AudioSettings;
+  onAudioChange(partial: Partial<AudioSettings>): void;
   onToggleDebug(): void; onSpeed(speed: number): void; onTogglePause(): void;
   onQuality(q: QualityLevel): void; onRegenerate(seed: number): void;
+  onForceWeather(c: WeatherCondition | null): void;
 }
-const SPEEDS = [1, 5, 20, 60];
+type PopoverMode = 'none' | 'calendar' | 'weather' | 'audio' | 'settings';
 const QUALITIES: QualityLevel[] = ['low', 'medium', 'high'];
 
 export const HudTopBar: React.FC<HudTopBarProps> = ({
-  hud, quality, seed, renderDebug, onToggleDebug, onSpeed, onTogglePause, onQuality, onRegenerate,
+  hud, quality, seed, renderDebug, audioSettings, onAudioChange,
+  onToggleDebug, onSpeed, onTogglePause, onQuality, onRegenerate, onForceWeather,
 }) => {
-  const [open, setOpen] = useState(false);
+  const [popover, setPopover] = useState<PopoverMode>('none');
   const [seedInput, setSeedInput] = useState(String(seed));
+  const toggle = (m: PopoverMode) => {
+    if (m === 'settings') setSeedInput(String(seed));
+    setPopover((prev) => (prev === m ? 'none' : m));
+  };
   const applySeed = () => {
     const parsed = Number.parseInt(seedInput.trim(), 10);
     if (Number.isFinite(parsed) && parsed > 0) onRegenerate(parsed);
     else { const next = Math.floor(Math.random() * 899999 + 100000); setSeedInput(String(next)); onRegenerate(next); }
   };
 
+  const dateText = hud.date ? hud.date.dateTimeText : `Mon, 1 Spring, Year 1 · ${hud.timeText}`;
+  const shortDateText = hud.date ? `${hud.date.weekday} ${hud.date.dayOfSeason} ${hud.date.season.slice(0, 3)} · ${hud.timeText}` : hud.timeText;
+
   return (
-    <div className="pointer-events-auto relative flex flex-col items-end gap-2">
-      <div className="flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#12181d]/80 px-2.5 py-1.5 text-xs text-[#f2eee4]">
-        <span className="font-mono font-semibold tabular-nums whitespace-nowrap">{hud.timeText}</span>
-        <span className="text-white/40" aria-hidden="true">·</span>
-        <span className="hidden sm:inline text-white/75 whitespace-nowrap">{hud.phase}</span>
-        <span className="hidden sm:inline text-white/40" aria-hidden="true">·</span>
+    <div className="pointer-events-auto relative flex flex-col items-end gap-1.5">
+      <div className="flex flex-wrap items-center justify-end gap-1 rounded-lg border border-white/15 bg-[#12181d]/86 px-2 py-1 text-xs text-[#f2eee4]">
+        <button
+          type="button"
+          onClick={() => toggle('calendar')}
+          aria-label="Toggle calendar panel"
+          className={`flex items-center gap-1 rounded px-1.5 py-1 text-[11px] font-medium whitespace-nowrap transition-colors ${
+            popover === 'calendar' ? 'bg-[#e6c478]/25 text-[#e6c478]' : 'hover:bg-white/10'
+          }`}
+        >
+          <CalendarDays className="h-3.5 w-3.5 shrink-0 text-[#e6c478]" />
+          <span className="hidden md:inline font-mono tabular-nums">{dateText}</span>
+          <span className="md:hidden font-mono tabular-nums">{shortDateText}</span>
+        </button>
+
+        {hud.weather && (
+          <>
+            <span className="text-white/25" aria-hidden="true">|</span>
+            <button
+              type="button"
+              onClick={() => toggle('weather')}
+              aria-label="Toggle weather and forecast panel"
+              className={`flex items-center gap-1 rounded px-1.5 py-1 text-[11px] font-medium whitespace-nowrap transition-colors ${
+                popover === 'weather' ? 'bg-[#e6c478]/25 text-[#e6c478]' : 'hover:bg-white/10'
+              }`}
+            >
+              <WeatherGlyph condition={hud.weather.condition} className="h-3.5 w-3.5 shrink-0" />
+              <span className="hidden lg:inline">{hud.weather.condition}</span>
+              <span className="font-mono tabular-nums text-[#e6c478]">{Math.round(hud.weather.temperatureC)}°C</span>
+            </button>
+          </>
+        )}
+
+        <span className="text-white/25" aria-hidden="true">|</span>
         <button
           type="button"
           onClick={onTogglePause}
           aria-label={hud.paused ? 'Resume time' : 'Pause time'}
-          className="flex h-7 w-7 items-center justify-center rounded border border-white/15 bg-white/10 hover:bg-white/20"
+          className="flex h-6 w-6 items-center justify-center rounded border border-white/15 bg-white/10 hover:bg-white/20"
         >
-          {hud.paused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+          {hud.paused ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
         </button>
         <div className="flex items-center gap-0.5 rounded bg-black/25 p-0.5">
-          {SPEEDS.map((s) => (
+          {SPEED_OPTIONS.map((s) => (
             <button
               key={s}
               type="button"
               onClick={() => onSpeed(s)}
-              className={`rounded px-2 py-1 text-[11px] font-medium tabular-nums whitespace-nowrap transition-colors ${
+              className={`rounded px-1.5 py-0.5 text-[10px] font-medium tabular-nums whitespace-nowrap transition-colors ${
                 !hud.paused && hud.speed === s
                   ? 'bg-[#e6c478] text-[#171b1f]'
                   : 'text-white/75 hover:text-white'
@@ -54,21 +96,77 @@ export const HudTopBar: React.FC<HudTopBarProps> = ({
             </button>
           ))}
         </div>
-        <span className="ml-1 font-mono text-[11px] text-white/75 tabular-nums whitespace-nowrap">
+        <span className="hidden sm:inline ml-0.5 font-mono text-[10px] text-white/75 tabular-nums whitespace-nowrap">
           {hud.fps} FPS
         </span>
         <button
           type="button"
-          onClick={() => { setSeedInput(String(seed)); setOpen((v) => !v); }}
-          aria-label="Open settings"
-          className="ml-0.5 flex h-7 w-7 items-center justify-center rounded border border-white/15 bg-white/10 hover:bg-white/20"
+          onClick={() => toggle('audio')}
+          aria-label="Open sound controls"
+          className={`flex h-6 w-6 items-center justify-center rounded border transition-colors ${
+            popover === 'audio' ? 'border-[#e6c478]/60 bg-[#e6c478]/25 text-[#e6c478]' : 'border-white/15 bg-white/10 hover:bg-white/20'
+          }`}
         >
-          <Settings2 className="h-3.5 w-3.5" />
+          {audioSettings.muted ? <VolumeX className="h-3 w-3 text-[#f08b78]" /> : <Volume2 className="h-3 w-3" />}
+        </button>
+        <button
+          type="button"
+          onClick={() => toggle('settings')}
+          aria-label="Open settings"
+          className={`flex h-6 w-6 items-center justify-center rounded border transition-colors ${
+            popover === 'settings' ? 'border-[#e6c478]/60 bg-[#e6c478]/25 text-[#e6c478]' : 'border-white/15 bg-white/10 hover:bg-white/20'
+          }`}
+        >
+          <Settings2 className="h-3 w-3" />
         </button>
       </div>
 
-      {open && (
-        <div className="w-60 rounded-lg border border-white/15 bg-[#12181d]/92 p-3 text-xs text-[#f2eee4] shadow-lg">
+      {popover === 'calendar' && hud.date && <CalendarPanel date={hud.date} />}
+      {popover === 'weather' && hud.weather && (
+        <WeatherPanel weather={hud.weather} onForceWeather={onForceWeather} />
+      )}
+      {popover === 'audio' && (
+        <div className="w-60 rounded-lg border border-white/15 bg-[#12181d]/94 p-3 text-xs text-[#f2eee4] shadow-xl">
+          <div className="mb-2.5 flex items-center justify-between border-b border-white/10 pb-2">
+            <span className="font-semibold">Sound</span>
+            <button
+              type="button"
+              onClick={() => onAudioChange({ muted: !audioSettings.muted })}
+              className={`flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                audioSettings.muted
+                  ? 'border-[#f08b78]/60 bg-[#f08b78]/20 text-[#f08b78]'
+                  : 'border-white/15 bg-white/10 text-white hover:bg-white/20'
+              }`}
+            >
+              {audioSettings.muted ? <VolumeX className="h-3 w-3" /> : <Volume2 className="h-3 w-3" />}
+              {audioSettings.muted ? 'Muted' : 'Mute'}
+            </button>
+          </div>
+          {([
+            ['master', 'Master'],
+            ['ambience', 'Ambience'],
+            ['weather', 'Weather'],
+            ['sfx', 'Effects'],
+          ] as const).map(([key, label]) => (
+            <label key={key} className="mb-2 block last:mb-0">
+              <div className="mb-0.5 flex items-center justify-between text-[11px] text-white/80">
+                <span>{label}</span>
+                <span className="font-mono tabular-nums text-[#e6c478]">{Math.round(audioSettings[key] * 100)}%</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={Math.round(audioSettings[key] * 100)}
+                onChange={(e) => onAudioChange({ [key]: Number(e.target.value) / 100 })}
+                className="h-1.5 w-full cursor-pointer accent-[#e6c478]"
+              />
+            </label>
+          ))}
+        </div>
+      )}
+      {popover === 'settings' && (
+        <div className="w-60 rounded-lg border border-white/15 bg-[#12181d]/94 p-3 text-xs text-[#f2eee4] shadow-xl">
           <div className="mb-2.5 flex items-center justify-between border-b border-white/10 pb-2">
             <span className="font-semibold">{APP_NAME}</span>
             <span className="font-mono text-[11px] text-white/60 tabular-nums">v{APP_VERSION}</span>

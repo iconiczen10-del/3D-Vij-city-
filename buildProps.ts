@@ -11,6 +11,8 @@ export interface BuiltProps {
   group: THREE.Group;
   fountainGroup: THREE.Group;
   gazeboGroup: THREE.Group;
+  treeHandles: import('./buildTrees').TreeSeasonHandles;
+  bloomMesh: THREE.InstancedMesh | null;
 }
 
 export function buildProps(
@@ -21,15 +23,15 @@ export function buildProps(
 ): BuiltProps {
   const group = new THREE.Group();
   const inst = renderEngine?.instancing;
-  buildTrees(plan.trees, mats, group, inst);
+  const treeHandles = buildTrees(plan.trees, mats, group, inst);
 
-  const addBatch = (id: string, geo: THREE.BufferGeometry, mat: THREE.Material, items: InstanceTransform[], castShadow = false) => {
-    if (items.length === 0) return;
-    if (inst) { inst.createBatch(id, geo, mat, items, group, { castShadow, ownsGeometry: true }); return; }
+  const addBatch = (id: string, geo: THREE.BufferGeometry, mat: THREE.Material, items: InstanceTransform[], _castShadow = false): THREE.InstancedMesh | null => {
+    if (items.length === 0) return null;
+    if (inst) { return inst.createBatch(id, geo, mat, items, group, { castShadow: false, ownsGeometry: true }); }
     const dummy = new THREE.Object3D();
     const color = new THREE.Color();
     const mesh = new THREE.InstancedMesh(geo, mat, items.length);
-    mesh.castShadow = castShadow;
+    mesh.castShadow = false;
     let hasColor = false;
     items.forEach((it, i) => {
       dummy.position.set(it.x, it.y, it.z);
@@ -42,6 +44,7 @@ export function buildProps(
     mesh.computeBoundingSphere();
     if (hasColor && mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     group.add(mesh);
+    return mesh;
   };
 
   // True instanced street & park lamps (shared geometries & materials)
@@ -87,6 +90,7 @@ export function buildProps(
   addBatch('benches_legs', new THREE.BoxGeometry(0.1, 0.46, 0.48), mats.darkMetal, bLegItems);
 
   // Instanced flower beds and blooms
+  let bloomMesh: THREE.InstancedMesh | null = null;
   if (plan.flowers.length > 0) {
     const bloomMat = new THREE.MeshStandardMaterial({ roughness: 0.78, metalness: 0.0 });
     mats.materials.push(bloomMat);
@@ -96,7 +100,7 @@ export function buildProps(
       mats.solid('#486336', 0.94, 0),
       plan.flowers.map((fl) => ({ x: fl.x, y: 0.09, z: fl.z, sx: fl.r, sz: fl.r })),
     );
-    addBatch(
+    bloomMesh = addBatch(
       'flower_blooms',
       new THREE.DodecahedronGeometry(0.52, 0),
       bloomMat,
@@ -126,7 +130,7 @@ export function buildProps(
   const gDeck = new THREE.Mesh(new THREE.CylinderGeometry(3.3, 3.5, 0.45, 8), mats.wood);
   gDeck.position.y = 0.22;
   const gRoof = new THREE.Mesh(new THREE.ConeGeometry(3.9, 2.1, 8), mats.roof('#4f575f'));
-  gRoof.position.y = 4.1; gRoof.castShadow = true;
+  gRoof.position.y = 4.1; gRoof.castShadow = false;
   const postBase = new THREE.CylinderGeometry(0.1, 0.1, 3.0, 6);
   const postGeos = Array.from({ length: 8 }, (_, i) => {
     const a = (i / 8) * Math.PI * 2;
@@ -140,5 +144,5 @@ export function buildProps(
   renderEngine?.frustum.registerObject('park_gazebo', gz, 'structure');
 
   parent.add(group);
-  return { group, fountainGroup: fountain, gazeboGroup: gz };
+  return { group, fountainGroup: fountain, gazeboGroup: gz, treeHandles, bloomMesh };
 }

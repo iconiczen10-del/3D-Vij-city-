@@ -15,12 +15,14 @@ export interface BuildingCullEntry {
   building: BuildingData;
   interiorGroup: THREE.Group;
   exteriorDoor: DoorObjectData | null;
+  windowMesh: THREE.Mesh | null;
 }
 export interface InteriorRig {
   group: THREE.Group;
   interiorGroup: THREE.Group;
   furnitureGroup: THREE.Group;
   exteriorDoor: DoorObjectData | null;
+  windowMesh: THREE.Mesh | null;
   doors: DoorMeshBinding[];
   switches: SwitchMeshBinding[];
   furnitureHits: FurnitureHitBinding[];
@@ -122,10 +124,11 @@ export function buildInteriorMesh(b: BuildingData, data: BuildingInteriorData, m
   }
   unitPane.dispose(); unitBox.dispose();
 
-  const addIf = (p: THREE.Group, m: THREE.Mesh | null) => { if (m) p.add(m); };
+  const addIf = (p: THREE.Group, m: THREE.Mesh | null) => { if (m) p.add(m); return m; };
   addIf(shellGroup, buildMergedMesh(extWallGeos, extWallMat, true, true));
   addIf(shellGroup, buildMergedMesh(trimGeos, trimMat, false, true));
-  addIf(shellGroup, buildMergedMesh(paneGeos, mats.glassPane, false, false));
+  const useCoolWin = b.category === 'office' || b.category === 'hospital' || b.category === 'bank' || b.category === 'utility';
+  const windowMesh = addIf(shellGroup, buildMergedMesh(paneGeos, useCoolWin ? mats.extWindowCool : mats.extWindowWarm, false, false));
   addIf(interiorGroup, buildMergedMesh(inWallGeos, inWallMat, false, true));
   addIf(interiorGroup, buildMergedMesh(floorGeos, floorMat, false, true));
   addIf(interiorGroup, buildMergedMesh(ceilGeos, ceilMat, false, false));
@@ -136,5 +139,5 @@ export function buildInteriorMesh(b: BuildingData, data: BuildingInteriorData, m
   const furnitureGroup = new THREE.Group();
   interiorGroup.add(furnitureGroup);
   const furnitureHits = buildBuildingFurnitureMeshes(b, data, mats, furnitureGroup);
-  return { group: root, interiorGroup, furnitureGroup, exteriorDoor, doors, switches, furnitureHits };
+  return { group: root, interiorGroup, furnitureGroup, exteriorDoor, windowMesh, doors, switches, furnitureHits };
 }

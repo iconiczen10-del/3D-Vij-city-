@@ -28,7 +28,7 @@ export function createRenderSetup(mount: HTMLElement, onContextLost: (lost: bool
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.08;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = false;
   renderer.shadowMap.autoUpdate = false;
   renderer.domElement.style.display = 'block';
   renderer.domElement.style.width = '100%';
@@ -45,8 +45,23 @@ export function createRenderSetup(mount: HTMLElement, onContextLost: (lost: bool
   renderer.domElement.addEventListener('webglcontextrestored', handleRestored);
 
   let frameId = 0;
+  let lastFrameTs = 0;
+  const MIN_FRAME_MS = 1000 / 30;
   const schedule = (cb: () => void, isDisposed: () => boolean) => {
-    if (!isSoftGl) { frameId = requestAnimationFrame(cb); return; }
+    if (!isSoftGl) {
+      const gate = (ts: number) => {
+        if (isDisposed()) return;
+        // Tolerance of 1.5ms lets 60Hz displays cleanly run every other frame at 30 FPS
+        if (lastFrameTs > 0 && ts - lastFrameTs < MIN_FRAME_MS - 1.5) {
+          frameId = requestAnimationFrame(gate);
+          return;
+        }
+        lastFrameTs = ts;
+        cb();
+      };
+      frameId = requestAnimationFrame(gate);
+      return;
+    }
     const gl = renderer.getContext() as WebGL2RenderingContext;
     const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     gl.flush();

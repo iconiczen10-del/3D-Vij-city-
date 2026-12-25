@@ -14,8 +14,20 @@ function clamp100(v: number): number {
   return v < 0 ? 0 : v > 100 ? 100 : v;
 }
 
-function isShiftHour(npc: NpcAgent, hour: number): boolean {
+export interface DecisionContext {
+  isSunday?: boolean;
+  isRaining?: boolean;
+}
+
+const SUNDAY_CLOSED_BUILDINGS = new Set(['school', 'vijtech', 'vij_capital', 'vij_bank']);
+
+export function isWorkplaceClosedSunday(workId: string | null): boolean {
+  return !!workId && SUNDAY_CLOSED_BUILDINGS.has(workId);
+}
+
+function isShiftHour(npc: NpcAgent, hour: number, isSunday = false): boolean {
   if (!npc.workId || npc.shiftEnd <= npc.shiftStart) return false;
+  if (isSunday && isWorkplaceClosedSunday(npc.workId)) return false;
   return hour >= npc.shiftStart && hour < npc.shiftEnd;
 }
 
@@ -89,50 +101,69 @@ export interface BrainDecision {
   reason: string;
 }
 
-/** Utility AI scorer picking each citizen's next autonomous goal from needs, clock, job, and personality. */
-export function chooseNextDecision(npc: NpcAgent, hour: number): BrainDecision {
+/** Utility AI scorer picking each citizen's next autonomous goal from needs, clock, calendar, weather, job, and personality. */
+export function chooseNextDecision(npc: NpcAgent, hour: number, ctx?: DecisionContext): BrainDecision {
   const n = npc.needs;
   const p = npc.personality;
+  const isSunday = !!ctx?.isSunday;
+  const isRaining = !!ctx?.isRaining;
   const isNight = hour >= 22 || hour < 6;
-  const onShift = isShiftHour(npc, hour);
+  const onShift = isShiftHour(npc, hour, isSunday);
   const daytime = hour >= 7 && hour <= 20;
   const noise = () => (nextRand(npc) - 0.5) * 10;
 
+  // Hurry indoors when caught in the rain
+  if (isRaining && npc.locationKind === 'exterior') {
+    npc.decisionsMade++;
+    if (onShift && npc.workId) {
+      return { activity: 'work', targetKind: 'work', durationHours: 1.8, reason: 'Hurrying to work out of the rain' };
+    }
+    if (npc.money > 95 && hour >= 9 && hour <= 20 && nextRand(npc) < 0.25) {
+      return { activity: 'shop', targetKind: 'mart', durationHours: 1.0, reason: 'Ducking into Vij Mart from the rain' };
+    }
+    return { activity: 'idle', targetKind: 'home', durationHours: 1.5, reason: 'Hurrying home out of the rain' };
+  }
+
+  const rainOutdoorPenalty = isRaining ? -90 : 0;
+
   const sleepScore =
-    (100 - n.energy) * 1.15 + (isNight ? 48 : -14) + (npc.age > 60 ? 8 : 0) + (p === 'calm' ? 5 : 0) + noise();
+    (100 - n.energy) * 1.15 + (isNight ? 48 : -14) + (isSunday ? 10 : 0) + (npc.age > 60 ? 8 : 0) + (p === 'calm' ? 5 : 0) + noise();
 
   const eatScore =
     n.hunger * 1.25 + (hour >= 7 && hour <= 9 || hour >= 12 && hour <= 13.5 || hour >= 18.5 && hour <= 20.5 ? 24 : 0) + noise();
 
   const workScore = onShift
     ? 68 + (p === 'hardworking' ? 18 : 0) + (p === 'frugal' ? 10 : 0) + (npc.money < 200 ? 18 : 0) - (n.energy < 22 ? 32 : 0) + noise()
-    : 4 + noise();
+    : -10 + noise();
 
   const socialScore =
     (100 - n.social) * 0.95 + (p === 'sociable' || p === 'cheerful' ? 20 : p === 'reserved' ? -14 : 0)
-    + (hour >= 10 && hour <= 21 ? 22 : isNight ? -38 : 6) + noise();
+    + (hour >= 10 && hour <= 21 ? (isSunday ? 30 : 22) : isNight ? -38 : 6) + rainOutdoorPenalty + noise();
 
   const benchScore =
-    (daytime && !onShift ? 40 : daytime ? 26 : -30) + (100 - n.energy) * 0.35 + (p === 'calm' || p === 'reserved' ? 14 : 0) + noise();
+    (daytime && !onShift ? (isSunday ? 50 : 40) : daytime ? 26 : -30) + (100 - n.energy) * 0.35 + (p === 'calm' || p === 'reserved' ? 14 : 0) + rainOutdoorPenalty + noise();
 
   const jogScore =
-    (daytime && !onShift && n.energy > 42 ? 48 : -30) + (p === 'energetic' ? 26 : p === 'cheerful' ? 12 : 0) + (npc.age > 62 ? -22 : 0) + noise();
+    (daytime && !onShift && n.energy > 42 ? (isSunday ? 56 : 48) : -30) + (p === 'energetic' ? 26 : p === 'cheerful' ? 12 : 0) + (npc.age > 62 ? -22 : 0) + rainOutdoorPenalty + noise();
 
   const parkWalkScore =
-    (daytime && !onShift ? 38 : daytime ? 22 : -30) + (p === 'curious' || p === 'calm' ? 14 : 0) + (100 - n.happiness) * 0.35 + noise();
+    (daytime && !onShift ? (isSunday ? 50 : 38) : daytime ? 22 : -30) + (p === 'curious' || p === 'calm' ? 14 : 0) + (100 - n.happiness) * 0.35 + rainOutdoorPenalty + noise();
 
   const shopScore =
-    (npc.money > 110 && n.hunger > 42 && hour >= 9 && hour <= 20 ? 38 + (p === 'curious' ? 10 : 0) : 2) + noise();
+    (npc.money > 110 && n.hunger > 42 && hour >= 9 && hour <= 20 ? 38 + (isSunday ? 14 : 0) + (isRaining ? 22 : 0) + (p === 'curious' ? 10 : 0) : 2) + noise();
+
+  const shelterScore = isRaining ? 46 + noise() : -20;
 
   const candidates: Array<{ score: number; d: BrainDecision }> = [
     { score: sleepScore, d: { activity: 'sleep', targetKind: 'home', durationHours: isNight ? 5.5 : 2.0, reason: 'Resting at home' } },
     { score: eatScore, d: { activity: 'eat', targetKind: npc.money > 95 && hour >= 9 && hour <= 20 && nextRand(npc) < 0.35 ? 'mart' : 'home', durationHours: 0.75, reason: n.hunger > 65 ? 'Very hungry — grabbing food' : 'Meal time' } },
     { score: workScore, d: { activity: 'work', targetKind: 'work', durationHours: 2.2, reason: `Working as ${npc.occupation}` } },
-    { score: socialScore, d: { activity: 'socialize', targetKind: hour < 19 ? 'square' : 'park', durationHours: 1.2, reason: 'Chatting with neighbors' } },
+    { score: socialScore, d: { activity: 'socialize', targetKind: hour < 19 ? 'square' : 'park', durationHours: 1.2, reason: isSunday ? 'Sunday chat with neighbors' : 'Chatting with neighbors' } },
     { score: benchScore, d: { activity: 'sit_bench', targetKind: 'park', durationHours: 0.9, reason: 'Relaxing on a bench' } },
     { score: jogScore, d: { activity: 'jog', targetKind: 'square', durationHours: 0.85, reason: 'Jogging around town' } },
-    { score: parkWalkScore, d: { activity: 'park_walk', targetKind: 'park', durationHours: 1.0, reason: 'Strolling through the park' } },
-    { score: shopScore, d: { activity: 'shop', targetKind: 'mart', durationHours: 0.9, reason: 'Shopping at Vij Mart' } },
+    { score: parkWalkScore, d: { activity: 'park_walk', targetKind: 'park', durationHours: 1.0, reason: isSunday ? 'Sunday stroll in the park' : 'Strolling through the park' } },
+    { score: shopScore, d: { activity: 'shop', targetKind: 'mart', durationHours: 0.9, reason: isRaining ? 'Waiting out rain at Vij Mart' : 'Shopping at Vij Mart' } },
+    { score: shelterScore, d: { activity: 'idle', targetKind: 'home', durationHours: 1.2, reason: 'Staying dry indoors' } },
   ];
 
   let best = candidates[0];

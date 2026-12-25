@@ -8,8 +8,8 @@ export function buildGround(plan: TownPlan, mats: MaterialLib, parent: THREE.Obj
   const group = new THREE.Group();
   const add = (m: THREE.Mesh | null, shadow = false) => {
     if (!m) return null;
-    m.receiveShadow = true;
-    m.castShadow = shadow;
+    m.receiveShadow = false;
+    m.castShadow = shadow && false;
     group.add(m);
     return m;
   };
@@ -30,8 +30,10 @@ export function buildGround(plan: TownPlan, mats: MaterialLib, parent: THREE.Obj
     hillGeos.push(prepGeo(hillBase, hx, -1.2, hz, 0, 0, 0, hr, hh, hr));
   }
   hillBase.dispose();
-  const hillsMesh = buildMergedMesh(hillGeos, mats.solid('#526f43', 0.96, 0), false, false);
-  if (hillsMesh) group.add(hillsMesh);
+  const hillMat = mats.solid('#526f43', 0.96, 0);
+  const hillsMesh = buildMergedMesh(hillGeos, hillMat, false, false);
+  if (hillsMesh) { hillsMesh.userData.isSeasonalHill = true; group.add(hillsMesh); }
+  group.userData.hillMat = hillMat;
 
   // Batched geometry buckets for sidewalks, asphalt, dashes, crosswalk stripes, and door walkways
   const unitBox = new THREE.BoxGeometry(1, 1, 1);

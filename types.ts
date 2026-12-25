@@ -86,4 +86,6 @@ export interface HudSnapshot {
   brokenCount?: number;
   collapsedCount?: number;
   renderStats?: RenderStatsSnapshot;
+  date?: import('./calendarSystem').CalendarSnapshot;
+  weather?: import('./weatherSystem').WeatherSnapshot;
 }

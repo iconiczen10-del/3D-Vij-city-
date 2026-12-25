@@ -1,5 +1,6 @@
-// engineHud.ts — Builds compact HUD telemetry snapshots including optional inspected citizen state
+// engineHud.ts — Builds compact HUD telemetry snapshots including calendar date, weather, and inspected citizen state
 import type { BreakableEngine } from './breakableEngine';
+import type { CalendarSnapshot } from './calendarSystem';
 import { getActiveRoom, sampleFloorY } from './floorHeight';
 import type { InteriorRuntime } from './interiorRuntime';
 import type { NpcSimulation } from './npcSimulation';
@@ -7,7 +8,7 @@ import { getNearestDoor, type PlayerState } from './playerController';
 import type { RenderEngine } from './renderEngine';
 import type { SkySystem } from './skySystem';
 import type { HudSnapshot, TownPlan } from './types';
-import { DAY_DURATION_SECONDS } from './version';
+import type { WeatherSnapshot } from './weatherSystem';
 
 export function buildHudSnapshot(
   plan: TownPlan,
@@ -17,13 +18,14 @@ export function buildHudSnapshot(
   sky: SkySystem,
   npcSim: NpcSimulation,
   selectedNpcId: string | null,
-  timeSeconds: number,
+  _timeSeconds: number,
   speed: number,
   paused: boolean,
   inspectedLabel: string | null = null,
   breakable?: BreakableEngine,
+  date?: CalendarSnapshot,
+  weather?: WeatherSnapshot,
 ): HudSnapshot {
-  const m = Math.floor((((timeSeconds / DAY_DURATION_SECONDS) % 1) + 1) % 1 * 1440);
   const b = sampleFloorY(plan, player.x, player.z, player.y).building;
   const rm = getActiveRoom(b, player.x, player.z, player.floor);
   const nd = interior.nearestDoor(player.x, player.z, player.floor, 3.6);
@@ -31,9 +33,9 @@ export function buildHudSnapshot(
   const stats = renderEngine.getStats();
   const bs = breakable?.getStats();
   return {
-    timeText: `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`,
+    timeText: date ? date.timeText : '06:00',
     phase: sky.phase,
-    day: Math.floor(timeSeconds / DAY_DURATION_SECONDS) + 1,
+    day: date ? date.totalDayIndex + 1 : 1,
     speed, paused, fps: stats.fps,
     playerX: player.x, playerZ: player.z, playerY: player.y, floor: player.floor, yaw: player.yaw,
     insideRoom: b && rm ? {
@@ -51,5 +53,7 @@ export function buildHudSnapshot(
     brokenCount: bs?.brokenCount ?? 0,
     collapsedCount: bs?.collapsedBuildings ?? 0,
     renderStats: { ...stats },
+    date,
+    weather: weather ? { ...weather, forecast: weather.forecast.map((d) => ({ ...d })) } : undefined,
   };
 }

@@ -8,7 +8,7 @@ import type { RenderEngine } from './renderEngine';
 export interface NpcRenderer {
   readonly group: THREE.Group;
   visibleCount: number;
-  update(camera: THREE.PerspectiveCamera, elapsedSec: number): void;
+  update(camera: THREE.PerspectiveCamera, elapsedSec: number, activeBuildingId?: string | null): void;
   raycastNpc(ndcX: number, ndcY: number, camera: THREE.Camera, px: number, pz: number): string | null;
   dispose(): void;
 }
@@ -42,7 +42,7 @@ export function createNpcRenderer(
   // Keep reference so unused param lint stays happy while respecting Render Engine v1.0 ownership
   void renderEngine;
 
-  const update = (camera: THREE.PerspectiveCamera, elapsedSec: number) => {
+  const update = (camera: THREE.PerspectiveCamera, elapsedSec: number, activeBuildingId: string | null = null) => {
     camera.updateMatrixWorld(false);
     _proj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     _frustum.setFromProjectionMatrix(_proj);
@@ -53,8 +53,12 @@ export function createNpcRenderer(
     for (let i = 0; i < rigs.length; i++) {
       const npc = sim.npcs[i];
       const rig = rigs[i];
-      // Indoors: render only when the host building's interiorGroup is visible
+      // Indoors: render ONLY when the player is inside the host building
       if (npc.locationKind === 'interior') {
+        if (!activeBuildingId || npc.buildingId !== activeBuildingId) {
+          rig.root.visible = false;
+          continue;
+        }
         const entry = npc.buildingId ? entryByBuilding.get(npc.buildingId) : null;
         if (!entry || !entry.interiorGroup.visible) {
           rig.root.visible = false;

@@ -27,6 +27,9 @@ export interface BuiltWorld {
   buildingRigs: BuildingRigRecord[];
   fountainGroup: THREE.Group | null;
   gazeboGroup: THREE.Group | null;
+  hillMat: THREE.MeshStandardMaterial | null;
+  treeHandles: import('./buildTrees').TreeSeasonHandles;
+  bloomMesh: THREE.InstancedMesh | null;
 }
 
 export function populateWorldGroup(
@@ -45,7 +48,8 @@ export function populateWorldGroup(
   const buildingRigs: BuildingRigRecord[] = [];
   const shrubItems: InstanceTransform[] = [];
 
-  buildGround(plan, mats, group);
+  const groundGroup = buildGround(plan, mats, group);
+  const hillMat = (groundGroup.userData.hillMat as THREE.MeshStandardMaterial) ?? null;
 
   for (const b of plan.buildings) {
     const bGroup = new THREE.Group();
@@ -59,7 +63,7 @@ export function populateWorldGroup(
       doors.push(...rig.doors);
       switches.push(...rig.switches);
       furnitureHits.push(...rig.furnitureHits);
-      cullEntries.push({ building: b, interiorGroup: rig.interiorGroup, exteriorDoor: rig.exteriorDoor });
+      cullEntries.push({ building: b, interiorGroup: rig.interiorGroup, exteriorDoor: rig.exteriorDoor, windowMesh: rig.windowMesh });
     }
     if (b.category === 'home') {
       bGroup.add(buildHomeMesh(b, mats));
@@ -100,5 +104,6 @@ export function populateWorldGroup(
   return {
     doors, switches, cullEntries, furnitureHits, buildingRigs,
     fountainGroup: builtProps.fountainGroup, gazeboGroup: builtProps.gazeboGroup,
+    hillMat, treeHandles: builtProps.treeHandles, bloomMesh: builtProps.bloomMesh,
   };
 }

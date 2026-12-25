@@ -11,6 +11,7 @@ import { applyLookDelta } from './playerController';
 import { RenderDebugOverlay } from './RenderDebugOverlay';
 import { FullscreenRestoreButton, requestFullscreenLandscape, RotateOverlay, StartOverlay } from './StartOverlay';
 import { ToolBar } from './ToolBar';
+import type { AudioSettings } from './townAudio';
 import type { HudSnapshot, QualityLevel } from './types';
 import { useViewportState } from './useViewportState';
 import { APP_NAME, DEFAULT_SEED } from './version';
@@ -25,7 +26,7 @@ function defaultQuality(): QualityLevel {
   return isTouch && Math.min(window.innerWidth, window.innerHeight) < 600 ? 'low' : 'medium';
 }
 const INIT_HUD: HudSnapshot = {
-  timeText: '09:30', phase: 'Morning', day: 1, speed: 1, paused: false, fps: 30,
+  timeText: '06:00', phase: 'Dawn', day: 1, speed: 1, paused: false, fps: 30,
   playerX: 0, playerZ: 12.5, playerY: 0, floor: 0, yaw: 0,
   insideRoom: null, actionDoor: null, actionSwitch: null, nearBuilding: null,
 };
@@ -46,11 +47,15 @@ export default function App() {
   const [hud, setHud] = useState<HudSnapshot>(INIT_HUD);
   const [contextLost, setContextLost] = useState(false);
   const [showLookHint, setShowLookHint] = useState(true);
+  const [audioSettings, setAudioSettings] = useState<AudioSettings>({
+    muted: false, master: 0.75, ambience: 0.7, weather: 0.8, sfx: 0.8,
+  });
 
   useEffect(() => {
     const mount = mountRef.current; if (!mount) return;
     const engine = createTownEngine(mount, cfg.seed, quality, setContextLost);
     engineRef.current = engine;
+    setAudioSettings(engine.getAudioSettings());
     const detachHeadless = cfg.headless ? attachHeadlessApi(engine) : undefined;
     const onDown = (e: KeyboardEvent) => {
       if (e.code === 'F3') { e.preventDefault(); setRenderDebug((v) => !v); return; }
@@ -73,6 +78,7 @@ export default function App() {
   }, [cfg.headless, cfg.seed]);
 
   const handleStart = async () => {
+    engineRef.current?.unlockAudio();
     const ok = await requestFullscreenLandscape();
     setFsAllowed(ok);
     setFsLost(!ok ? false : !document.fullscreenElement);
@@ -116,10 +122,19 @@ export default function App() {
               <HudTopBar
                 hud={hud} quality={quality} seed={seed}
                 renderDebug={renderDebug} onToggleDebug={() => setRenderDebug((v) => !v)}
+                audioSettings={audioSettings}
+                onAudioChange={(partial) => {
+                  const eng = engineRef.current;
+                  if (!eng) return;
+                  eng.unlockAudio();
+                  eng.setAudioSettings(partial);
+                  setAudioSettings(eng.getAudioSettings());
+                }}
                 onSpeed={(s) => { engineRef.current?.setSpeed(s); engineRef.current?.setPaused(false); if (engineRef.current) setHud(engineRef.current.getHud()); }}
                 onTogglePause={() => { if (!engineRef.current) return; engineRef.current.setPaused(!engineRef.current.paused); setHud(engineRef.current.getHud()); }}
                 onQuality={(q) => { setQuality(q); engineRef.current?.setQuality(q); }}
                 onRegenerate={(next) => { setSeed(next); engineRef.current?.regenerate(next); if (engineRef.current) setHud(engineRef.current.getHud()); }}
+                onForceWeather={(c) => { engineRef.current?.forceWeather(c); if (engineRef.current) setHud(engineRef.current.getHud()); }}
               />
               <FullscreenRestoreButton visible={fsAllowed && fsLost && !cfg.headless} onRestore={handleStart} />
             </div>

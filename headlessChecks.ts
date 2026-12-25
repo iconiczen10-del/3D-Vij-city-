@@ -1,4 +1,4 @@
-// headlessChecks.ts — Automated structural, overlap, door, room reachability, and stuck-spot checks
+// headlessChecks.ts — Automated structural, overlap, door, room reachability, interior culling, and stuck-spot checks
 import { isPointBlocked } from './collision';
 import { checkAllInteriors } from './interiorCheck';
 import type { InteriorRuntime } from './interiorRuntime';
@@ -10,7 +10,13 @@ export function findBuildingByQuery(buildings: BuildingData[], raw: string): Bui
   return buildings.find((b) => b.id.toLowerCase() === q || b.name.toLowerCase() === q || b.name.toLowerCase().includes(q));
 }
 
-export function runTownCheck(plan: TownPlan, nav: NavGrid, runtimeErrors: string[], runtime: InteriorRuntime | null = null) {
+export function runTownCheck(
+  plan: TownPlan,
+  nav: NavGrid,
+  runtimeErrors: string[],
+  runtime: InteriorRuntime | null = null,
+  playerBuildingId: string | null = null,
+) {
   const overlappingBuildings: Array<[string, string]> = [];
   for (let i = 0; i < plan.buildings.length; i++) {
     for (let j = i + 1; j < plan.buildings.length; j++) {
@@ -30,6 +36,14 @@ export function runTownCheck(plan: TownPlan, nav: NavGrid, runtimeErrors: string
     if (!path) unreachableDoors.push(b.id);
   }
   const interior = checkAllInteriors(plan, runtime);
+  const visibleInteriorsWhenOutside: string[] = [];
+  if (runtime && !playerBuildingId) {
+    for (const e of runtime.cullEntries) {
+      if (e.interiorGroup.visible) visibleInteriorsWhenOutside.push(e.building.id);
+    }
+  }
+  const activeLightCount = runtime ? runtime.activeLightCount : 0;
+
   const homes = plan.buildings.filter((b) => b.category === 'home');
   const residentCapacity = homes.reduce((sum, h) => sum + h.residentCapacity, 0);
   const ok =
@@ -37,6 +51,8 @@ export function runTownCheck(plan: TownPlan, nav: NavGrid, runtimeErrors: string
     unreachableDoors.length === 0 &&
     interior.unreachableRooms.length === 0 &&
     interior.doorsFailedToOpen.length === 0 &&
+    visibleInteriorsWhenOutside.length === 0 &&
+    activeLightCount <= 1 &&
     stuckSpots.length === 0 &&
     runtimeErrors.length === 0;
   return {
@@ -53,6 +69,8 @@ export function runTownCheck(plan: TownPlan, nav: NavGrid, runtimeErrors: string
     furnishedRooms: interior.furnishedRooms,
     furnitureColliders: interior.furnitureColliders,
     activityAnchors: interior.activityAnchors,
+    visibleInteriorsWhenOutside,
+    activeLightCount,
     overlappingBuildings,
     unreachableDoors,
     unreachableRooms: interior.unreachableRooms,

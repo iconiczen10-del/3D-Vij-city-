@@ -97,3 +97,66 @@ export function createGlowPoolTex(): THREE.CanvasTexture {
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
+
+export function createContactShadowTex(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const g = c.getContext('2d')!;
+  const grad = g.createRadialGradient(64, 64, 8, 64, 64, 62);
+  grad.addColorStop(0, 'rgba(12,16,20,0.62)');
+  grad.addColorStop(0.55, 'rgba(14,18,22,0.34)');
+  grad.addColorStop(1, 'rgba(14,18,22,0.0)');
+  g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+export function createCrackTex(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const g = c.getContext('2d')!;
+  g.strokeStyle = 'rgba(20,22,26,0.72)';
+  g.lineWidth = 3;
+  g.beginPath();
+  g.moveTo(18, 22); g.lineTo(44, 48); g.lineTo(38, 72); g.lineTo(74, 96); g.lineTo(106, 110);
+  g.moveTo(44, 48); g.lineTo(78, 34); g.lineTo(104, 40);
+  g.moveTo(38, 72); g.lineTo(22, 98);
+  g.stroke();
+  g.strokeStyle = 'rgba(65,68,72,0.35)';
+  g.lineWidth = 1.5;
+  g.beginPath();
+  g.moveTo(74, 96); g.lineTo(68, 120);
+  g.stroke();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+export function createStainTex(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const g = c.getContext('2d')!;
+  const grad = g.createRadialGradient(64, 64, 6, 64, 64, 58);
+  grad.addColorStop(0, 'rgba(30,28,24,0.44)');
+  grad.addColorStop(0.5, 'rgba(42,38,32,0.22)');
+  grad.addColorStop(1, 'rgba(42,38,32,0.0)');
+  g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+export function createSmokeTex(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 64;
+  const g = c.getContext('2d')!;
+  const grad = g.createRadialGradient(32, 32, 2, 32, 32, 30);
+  grad.addColorStop(0, 'rgba(220,224,228,0.62)');
+  grad.addColorStop(0.55, 'rgba(195,200,206,0.26)');
+  grad.addColorStop(1, 'rgba(195,200,206,0.0)');
+  g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}

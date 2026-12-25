@@ -9,6 +9,8 @@ export interface InteriorRuntime {
   doors: DoorMeshBinding[]; switches: SwitchMeshBinding[];
   doorById: Map<string, DoorMeshBinding>; switchById: Map<string, SwitchMeshBinding>;
   visibleInteriors: number;
+  readonly cullEntries: BuildingCullEntry[];
+  readonly activeLightCount: number;
   toggleDoor(id?: string, x?: number, z?: number, floor?: number): DoorMeshBinding | null;
   setDoorOpen(id: string, open: boolean, instant?: boolean): boolean;
   toggleLight(roomId?: string, x?: number, z?: number, floor?: number, forceState?: boolean): SwitchMeshBinding | null;
@@ -17,6 +19,7 @@ export interface InteriorRuntime {
   tapRaycast(ndcX: number, ndcY: number, camera: THREE.Camera, px: number, pz: number, floor: number): string | null;
   update(dt: number, activeBuilding: BuildingData | null, px: number, pz: number, yaw: number, floor: number, nightFactor: number, skipCull?: boolean): void;
   setPowerChecker(fn: () => boolean): void;
+  setDoorSoundCallback(fn: (isOpen: boolean, x: number, z: number) => void): void;
   dispose(): void;
 }
 
@@ -31,11 +34,12 @@ export function createInteriorRuntime(
   const switchById = new Map(switches.map((s) => [s.data.id, s]));
   const entryById = new Map(cullEntries.map((e) => [e.building.id, e]));
   const baseLeverY = new Map(switches.map((s) => [s.data.id, s.lever.position.y - (s.data.lightOn ? 0.03 : -0.03)]));
-  const lights: THREE.PointLight[] = Array.from({ length: 4 }, () => {
-    const l = new THREE.PointLight('#ffe2ad', 0, 15, 1.45); l.visible = false; scene.add(l); return l;
-  });
+  const roomLight = new THREE.PointLight('#ffe2ad', 0, 16, 1.4);
+  roomLight.visible = false;
+  scene.add(roomLight);
   const raycaster = new THREE.Raycaster(); const ndc = new THREE.Vector2(); const _rayTargets: THREE.Object3D[] = [];
-  let lightsDirty = true; let lastBuildingId = ''; let lastFloor = -1; let lastNight = -1; let visibleInteriors = 0;
+  let lightsDirty = true; let lastBuildingId = ''; let lastFloor = -1; let lastNight = -1; let lastWinBuildingId = '__init__';
+  let visibleInteriors = 0; let activeLightCount = 0;
 
   const nearestDoor = (x: number, z: number, floor: number, maxDist = 3.4): DoorMeshBinding | null => {
     let best: DoorMeshBinding | null = null; let bestD = maxDist;
@@ -62,9 +66,13 @@ export function createInteriorRuntime(
     if (instant) { d.data.openProgress = open ? 1 : 0; applyDoorVisual(d); }
     return true;
   };
+  let doorSoundFn: ((isOpen: boolean, x: number, z: number) => void) | null = null;
   const toggleDoor = (id?: string, x = 0, z = 0, floor = 0): DoorMeshBinding | null => {
     const d = id ? doorById.get(id) ?? null : nearestDoor(x, z, floor, 4.2);
-    if (d && !d.data.broken) d.data.isOpen = !d.data.isOpen;
+    if (d && !d.data.broken) {
+      d.data.isOpen = !d.data.isOpen;
+      doorSoundFn?.(d.data.isOpen, d.data.worldX, d.data.worldZ);
+    }
     return d;
   };
   const applySwitchVisual = (s: SwitchMeshBinding) => {
@@ -97,7 +105,11 @@ export function createInteriorRuntime(
     const ud = hits[0].object.userData as { interactType?: string; doorId?: string; roomId?: string };
     if (ud.interactType === 'door' && ud.doorId) {
       const d = doorById.get(ud.doorId);
-      if (d && !d.data.broken && Math.hypot(px - d.data.worldX, pz - d.data.worldZ) <= 5.5) { d.data.isOpen = !d.data.isOpen; return `door:${d.data.id}`; }
+      if (d && !d.data.broken && Math.hypot(px - d.data.worldX, pz - d.data.worldZ) <= 5.5) {
+        d.data.isOpen = !d.data.isOpen;
+        doorSoundFn?.(d.data.isOpen, d.data.worldX, d.data.worldZ);
+        return `door:${d.data.id}`;
+      }
     }
     if (ud.interactType === 'switch' && ud.roomId) {
       const s = switchById.get(ud.roomId);
@@ -117,28 +129,62 @@ export function createInteriorRuntime(
       }
     }
     if (!skipCull) visibleInteriors = updateInteriorVisibility(cullEntries, activeBuilding, px, pz, yaw);
+    else {
+      let vc = 0;
+      for (let i = 0; i < cullEntries.length; i++) if (cullEntries[i].interiorGroup.visible) vc++;
+      visibleInteriors = vc;
+    }
+
     const bId = activeBuilding?.id ?? '';
-    const pwr = powerOnlineFn();
-    if (!lightsDirty && bId === lastBuildingId && floor === lastFloor && Math.abs(nightFactor - lastNight) < 0.01 && pwr) return;
-    lightsDirty = false; lastBuildingId = bId; lastFloor = floor; lastNight = nightFactor;
-    let li = 0;
-    if (pwr && activeBuilding?.interiorData && !activeBuilding.collapsed) {
-      const fh = activeBuilding.floorHeight;
-      for (const rm of activeBuilding.interiorData.rooms) {
-        if (li >= lights.length) break;
-        if (rm.floor === floor && rm.lightOn && !rm.broken) {
-          const l = lights[li++]; l.visible = true;
-          l.position.set(rm.worldX, (rm.floor + 1) * fh - 0.55, rm.worldZ);
-          l.intensity = 6.0 + nightFactor * 14.0;
+    // Swap exterior window panes: transparent glass ONLY inside the active building, opaque reflective/glowing outside
+    if (bId !== lastWinBuildingId) {
+      lastWinBuildingId = bId;
+      for (let i = 0; i < cullEntries.length; i++) {
+        const e = cullEntries[i];
+        if (!e.windowMesh) continue;
+        if (bId && e.building.id === bId && !e.building.collapsed) {
+          e.windowMesh.material = mats.glassPane;
+        } else {
+          const useCool = e.building.category === 'office' || e.building.category === 'hospital' || e.building.category === 'bank' || e.building.category === 'utility';
+          e.windowMesh.material = useCool ? mats.extWindowCool : mats.extWindowWarm;
         }
       }
     }
-    for (; li < lights.length; li++) lights[li].visible = false;
+
+    const pwr = powerOnlineFn();
+    if (!lightsDirty && bId === lastBuildingId && floor === lastFloor && Math.abs(nightFactor - lastNight) < 0.01 && pwr) return;
+    lightsDirty = false; lastBuildingId = bId; lastFloor = floor; lastNight = nightFactor;
+
+    // At most ONE real room PointLight at a time; all other lit rooms rely on glowing bulb/window materials
+    if (pwr && activeBuilding?.interiorData && !activeBuilding.collapsed) {
+      const fh = activeBuilding.floorHeight;
+      let bestRoom: (typeof activeBuilding.interiorData.rooms)[number] | null = null;
+      let bestDistSq = Infinity;
+      for (const rm of activeBuilding.interiorData.rooms) {
+        if (rm.floor !== floor || !rm.lightOn || rm.broken) continue;
+        const dx = px - rm.worldX;
+        const dz = pz - rm.worldZ;
+        const dSq = dx * dx + dz * dz;
+        if (dSq < bestDistSq) { bestDistSq = dSq; bestRoom = rm; }
+      }
+      if (bestRoom) {
+        roomLight.visible = true;
+        roomLight.position.set(bestRoom.worldX, (bestRoom.floor + 1) * fh - 0.55, bestRoom.worldZ);
+        roomLight.intensity = 7.0 + nightFactor * 15.0;
+        activeLightCount = 1;
+        return;
+      }
+    }
+    roomLight.visible = false;
+    activeLightCount = 0;
   };
   return {
-    doors, switches, doorById, switchById, get visibleInteriors() { return visibleInteriors; },
+    doors, switches, doorById, switchById, cullEntries,
+    get visibleInteriors() { return visibleInteriors; },
+    get activeLightCount() { return activeLightCount; },
     toggleDoor, setDoorOpen, toggleLight, nearestDoor, nearestSwitch, tapRaycast, update,
     setPowerChecker: (fn: () => boolean) => { powerOnlineFn = fn; lightsDirty = true; },
-    dispose: () => { lights.forEach((l) => scene.remove(l)); },
+    setDoorSoundCallback: (fn: (isOpen: boolean, x: number, z: number) => void) => { doorSoundFn = fn; },
+    dispose: () => { scene.remove(roomLight); },
   };
 }

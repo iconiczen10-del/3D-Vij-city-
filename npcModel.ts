@@ -10,6 +10,9 @@ export interface NpcSharedGeos {
   hat: THREE.CylinderGeometry;
   arm: THREE.BoxGeometry;
   leg: THREE.BoxGeometry;
+  shadow: THREE.PlaneGeometry;
+  shadowMat: THREE.MeshBasicMaterial;
+  shadowTex: THREE.CanvasTexture;
   dispose(): void;
 }
 
@@ -35,9 +38,23 @@ export function createNpcSharedGeos(): NpcSharedGeos {
   arm.translate(0, -0.2, 0);
   const leg = new THREE.BoxGeometry(0.14, 0.62, 0.15);
   leg.translate(0, -0.31, 0);
+  const shadow = new THREE.PlaneGeometry(0.92, 0.92);
+  shadow.rotateX(-Math.PI / 2);
+  const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+  const gx = c.getContext('2d')!;
+  const grad = gx.createRadialGradient(32, 32, 4, 32, 32, 30);
+  grad.addColorStop(0, 'rgba(10,14,18,0.55)');
+  grad.addColorStop(0.55, 'rgba(12,16,20,0.28)');
+  grad.addColorStop(1, 'rgba(12,16,20,0.0)');
+  gx.fillStyle = grad; gx.fillRect(0, 0, 64, 64);
+  const shadowTex = new THREE.CanvasTexture(c);
+  shadowTex.colorSpace = THREE.SRGBColorSpace;
+  const shadowMat = new THREE.MeshBasicMaterial({
+    map: shadowTex, transparent: true, opacity: 0.78, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1,
+  });
   return {
-    torso, head, hair, hat, arm, leg,
-    dispose: () => { torso.dispose(); head.dispose(); hair.dispose(); hat.dispose(); arm.dispose(); leg.dispose(); },
+    torso, head, hair, hat, arm, leg, shadow, shadowMat, shadowTex,
+    dispose: () => { torso.dispose(); head.dispose(); hair.dispose(); hat.dispose(); arm.dispose(); leg.dispose(); shadow.dispose(); shadowMat.dispose(); shadowTex.dispose(); },
   };
 }
 
@@ -51,19 +68,22 @@ export function createNpcRig(npc: NpcAgent, geos: NpcSharedGeos): NpcRig {
 
   const root = new THREE.Group();
   root.scale.setScalar(a.heightScale);
+  const shadowDisc = new THREE.Mesh(geos.shadow, geos.shadowMat);
+  shadowDisc.position.y = 0.03;
+  root.add(shadowDisc);
   const body = new THREE.Group();
   root.add(body);
 
   const torso = new THREE.Mesh(geos.torso, shirtMat);
   torso.position.y = 0.94;
-  torso.castShadow = true;
+  torso.castShadow = false;
   torso.userData = { interactType: 'npc', npcId: npc.id };
   body.add(torso);
 
   const head = new THREE.Group();
   head.position.y = 1.38;
   const headMesh = new THREE.Mesh(geos.head, skinMat);
-  headMesh.castShadow = true;
+  headMesh.castShadow = false;
   headMesh.userData = { interactType: 'npc', npcId: npc.id };
   const hairMesh = new THREE.Mesh(geos.hair, hairMat);
   hairMesh.position.y = 0.11;

@@ -1,6 +1,7 @@
 // headlessApi.ts — Exposes window.game when ?headless is active for automated AI testing
 import { PLAYER_RADIUS, resolveCollision } from './collision';
 import type { TownEngine } from './engine';
+import { findContainingBuilding } from './floorHeight';
 import { createHeadlessActions } from './headlessActions';
 import type { ToolMode } from './breakableTypes';
 import { createHeadlessBreakable } from './headlessBreakable';
@@ -8,6 +9,7 @@ import { findBuildingByQuery, runTownCheck } from './headlessChecks';
 import { buildNavGrid, findPath } from './pathfinder';
 import { getNearestDoor } from './playerController';
 import { APP_VERSION } from './version';
+import { WEATHER_CONDITIONS, type WeatherCondition } from './weatherSystem';
 
 export interface WalkTargetObj { x: number; z: number }
 
@@ -15,6 +17,12 @@ declare global {
   interface Window {
     game?: {
       observe(): Record<string, unknown>;
+      date(): Record<string, unknown>;
+      weather(): Record<string, unknown>;
+      setSpeed(speed: number): Record<string, unknown>;
+      skipDays(days: number): Record<string, unknown>;
+      setWeather(condition: string | null): Record<string, unknown>;
+      forceWeather(condition: string | null): Record<string, unknown>;
       walkTo(target: string | WalkTargetObj): Record<string, unknown>;
       enter(building: string): Record<string, unknown>;
       exit(): Record<string, unknown>;
@@ -54,6 +62,45 @@ export function attachHeadlessApi(engine: TownEngine): () => void {
     }
   };
 
+  const getDateObj = () => {
+    const d = engine.getDate();
+    return {
+      ...d,
+      moon: { ...d.moon },
+      solar: { ...d.solar },
+    };
+  };
+
+  const getWeatherObj = () => {
+    const w = engine.weather.state;
+    return {
+      ...w,
+      temperatureC: Number(w.temperatureC.toFixed(1)),
+      humidity: Math.round(w.humidity),
+      windKmh: Number(w.windKmh.toFixed(1)),
+      cloudCover: Number(w.cloudCover.toFixed(3)),
+      rainIntensity: Number(w.rainIntensity.toFixed(3)),
+      fogDensity: Number(w.fogDensity.toFixed(3)),
+      stormIntensity: Number(w.stormIntensity.toFixed(3)),
+      wetness: Number(w.wetness.toFixed(3)),
+      forecast: w.forecast.map((f) => ({ ...f })),
+    };
+  };
+
+  const setWeatherImpl = (raw: string | null) => {
+    if (!raw || raw.trim().toLowerCase() === 'auto') {
+      engine.forceWeather(null);
+      return { ok: true, weather: getWeatherObj() };
+    }
+    const q = raw.trim().toLowerCase();
+    const match = WEATHER_CONDITIONS.find((c) => c.toLowerCase() === q) as WeatherCondition | undefined;
+    if (!match) {
+      return { ok: false, reason: `Unknown weather: ${raw}`, allowed: ['auto', ...WEATHER_CONDITIONS] };
+    }
+    engine.forceWeather(match);
+    return { ok: true, weather: getWeatherObj() };
+  };
+
   const observe = () => {
     const hud = engine.getHud();
     const p = engine.player;
@@ -68,6 +115,10 @@ export function attachHeadlessApi(engine: TownEngine): () => void {
       version: APP_VERSION, seed: engine.plan.seed,
       citizens: engine.npcSim.metrics.totalNpcs,
       time: { seconds: Number(engine.timeSeconds.toFixed(2)), formatted: hud.timeText, phase: hud.phase, day: hud.day, speed: hud.speed, paused: hud.paused },
+      date: getDateObj(),
+      weather: getWeatherObj(),
+      visibleInteriors: engine.interior.visibleInteriors,
+      activeRoomLights: engine.interior.activeLightCount,
       player: { x: Number(p.x.toFixed(2)), y: Number(p.y.toFixed(2)), z: Number(p.z.toFixed(2)), floor: p.floor, yaw: Number(p.yaw.toFixed(3)), pitch: Number(p.pitch.toFixed(3)) },
       insideBuilding: hud.insideRoom,
       actionDoor: hud.actionDoor,
@@ -80,7 +131,7 @@ export function attachHeadlessApi(engine: TownEngine): () => void {
         rooms: b.interiorData?.rooms.map((r) => ({ id: r.id, name: r.name, floor: r.floor, lightOn: r.lightOn })) ?? [],
         door: { x: Number(b.door.x.toFixed(2)), z: Number(b.door.z.toFixed(2)) },
       })),
-      possibleActions: ['walkTo', 'enter', 'exit', 'openDoor', 'closeDoor', 'switchLight', 'step', 'check', 'screenshot'],
+      possibleActions: ['date', 'weather', 'setSpeed', 'skipDays', 'setWeather', 'walkTo', 'enter', 'exit', 'openDoor', 'closeDoor', 'switchLight', 'step', 'check', 'screenshot'],
     };
   };
 
@@ -131,9 +182,27 @@ export function attachHeadlessApi(engine: TownEngine): () => void {
   const actions = createHeadlessActions(engine, walkTo);
   const brk = createHeadlessBreakable(engine);
   window.game = {
-    observe, walkTo, ...actions, ...brk,
+    observe,
+    date: getDateObj,
+    weather: getWeatherObj,
+    setSpeed: (s: number) => {
+      engine.setSpeed(s);
+      return { ok: true, speed: engine.speed, paused: engine.paused };
+    },
+    skipDays: (days: number) => {
+      engine.skipDays(days);
+      return { ok: true, date: getDateObj(), weather: getWeatherObj() };
+    },
+    setWeather: setWeatherImpl,
+    forceWeather: setWeatherImpl,
+    walkTo, ...actions, ...brk,
     step: (seconds: number) => { engine.advanceTime(seconds); return observe(); },
-    check: () => { ensureNav(); return runTownCheck(engine.plan, nav, runtimeErrors, engine.interior); },
+    check: () => {
+      ensureNav();
+      engine.renderNow();
+      const activeB = findContainingBuilding(engine.plan, engine.player.x, engine.player.z);
+      return runTownCheck(engine.plan, nav, runtimeErrors, engine.interior, activeB?.id ?? null);
+    },
     renderStats: () => ({ ...engine.renderEngine.getStats() }),
     npcs: () => engine.npcSim.listSummaries(),
     npc: (id: string) => { const s = engine.npcSim.getSnapshot(id); return s ? { ...s } : null; },

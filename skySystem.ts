@@ -1,5 +1,14 @@
-// skySystem.ts — Dynamic GLSL sky dome, sun/moon arc, twinkling stars, lighting rig, and horizon fog
+// skySystem.ts — Dynamic GLSL sky dome with seasonal solar arc, moon phase disc/brightness, weather haze, fog, and lightning
 import * as THREE from 'three';
+import type { SolarInfo, MoonInfo, SeasonName } from './calendarSystem';
+
+export interface SkyWeatherInput {
+  cloudCover: number;
+  rainIntensity: number;
+  fogDensity: number;
+  season: SeasonName;
+  lightningFlash: number;
+}
 
 export interface SkySystem {
   sunLight: THREE.DirectionalLight;
@@ -7,7 +16,7 @@ export interface SkySystem {
   moonLight: THREE.DirectionalLight;
   nightFactor: number;
   phase: string;
-  update(timeOfDay01: number): boolean;
+  update(timeOfDay01: number, solar?: SolarInfo, moon?: MoonInfo, weather?: SkyWeatherInput): boolean;
   setShadowQuality(enabled: boolean, size: number): void;
   dispose(): void;
 }
@@ -26,6 +35,9 @@ const SKY_FRAG = `
   uniform vec3 uSunDir;
   uniform vec3 uMoonDir;
   uniform float uNight;
+  uniform float uCloud;
+  uniform float uMoonIllum;
+  uniform float uFlash;
   varying vec3 vDir;
 
   float hash3(vec3 p) {
@@ -36,23 +48,34 @@ const SKY_FRAG = `
     float h = clamp(vDir.y, 0.0, 1.0);
     vec3 col = mix(uHorizonColor, uTopColor, pow(h, 0.58));
 
+    float sunVis = (1.0 - uNight * 0.9) * (1.0 - uCloud * 0.72);
     float sunAmt = max(dot(vDir, normalize(uSunDir)), 0.0);
-    col += vec3(1.0, 0.78, 0.48) * pow(sunAmt, 14.0) * (1.0 - uNight * 0.9) * 0.52;
-    col += vec3(1.0, 0.96, 0.86) * smoothstep(0.9982, 0.9994, sunAmt) * (1.0 - uNight) * 1.4;
+    col += vec3(1.0, 0.78, 0.48) * pow(sunAmt, 14.0) * sunVis * 0.52;
+    col += vec3(1.0, 0.96, 0.86) * smoothstep(0.9982, 0.9994, sunAmt) * (1.0 - uNight) * (1.0 - uCloud * 0.88) * 1.4;
 
+    // Moon disc brightness scales with moon phase illumination
+    float moonVis = uNight * (1.0 - uCloud * 0.75) * (0.25 + uMoonIllum * 0.9);
     float moonAmt = max(dot(vDir, normalize(uMoonDir)), 0.0);
-    col += vec3(0.75, 0.84, 1.0) * smoothstep(0.9986, 0.9995, moonAmt) * uNight * 1.1;
+    col += vec3(0.75, 0.84, 1.0) * smoothstep(0.9985, 0.9995, moonAmt) * moonVis * 1.15;
+    col += vec3(0.45, 0.58, 0.82) * pow(moonAmt, 24.0) * moonVis * 0.28;
 
-    if (uNight > 0.05 && vDir.y > 0.08) {
+    float starVis = uNight * (1.0 - uCloud * 0.92);
+    if (starVis > 0.05 && vDir.y > 0.08) {
       vec3 cell = floor(vDir * 170.0);
       float s = hash3(cell);
-      if (s > 0.9945) col += vec3(0.85, 0.9, 1.0) * uNight * (s - 0.9945) * 150.0 * smoothstep(0.08, 0.35, vDir.y);
+      if (s > 0.9945) col += vec3(0.85, 0.9, 1.0) * starVis * (s - 0.9945) * 150.0 * smoothstep(0.08, 0.35, vDir.y);
     }
+
+    col += vec3(0.72, 0.8, 0.95) * uFlash * 0.55;
     gl_FragColor = vec4(col, 1.0);
   }
 `;
 
-export function createSkySystem(scene: THREE.Scene, allowShadows: boolean): SkySystem {
+const DEFAULT_SOLAR: SolarInfo = { sunriseHour: 6, sunsetHour: 18, dayLengthHours: 12 };
+const DEFAULT_MOON: MoonInfo = { cycleDay: 5, phase01: 0.5, illumination: 0.75, name: 'Full Moon' };
+const DEFAULT_WEATHER: SkyWeatherInput = { cloudCover: 0.1, rainIntensity: 0, fogDensity: 0.02, season: 'Spring', lightningFlash: 0 };
+
+export function createSkySystem(scene: THREE.Scene, _allowShadows: boolean): SkySystem {
   const skyGeo = new THREE.SphereGeometry(380, 24, 16);
   const uniforms = {
     uTopColor: { value: new THREE.Color('#4d89c9') },
@@ -60,8 +83,14 @@ export function createSkySystem(scene: THREE.Scene, allowShadows: boolean): SkyS
     uSunDir: { value: new THREE.Vector3(0.4, 0.7, 0.3) },
     uMoonDir: { value: new THREE.Vector3(-0.4, -0.7, -0.3) },
     uNight: { value: 0.0 },
+    uCloud: { value: 0.1 },
+    uMoonIllum: { value: 0.75 },
+    uFlash: { value: 0.0 },
   };
-  const skyMat = new THREE.ShaderMaterial({ vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, uniforms, side: THREE.BackSide, depthWrite: false, fog: false });
+  const skyMat = new THREE.ShaderMaterial({
+    vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, uniforms,
+    side: THREE.BackSide, depthWrite: false, fog: false,
+  });
   const skyMesh = new THREE.Mesh(skyGeo, skyMat);
   scene.add(skyMesh);
 
@@ -70,7 +99,7 @@ export function createSkySystem(scene: THREE.Scene, allowShadows: boolean): SkyS
   scene.background = new THREE.Color('#c8dff2');
 
   const sunLight = new THREE.DirectionalLight('#fff2da', 2.4);
-  sunLight.castShadow = allowShadows;
+  sunLight.castShadow = false;
   sunLight.shadow.mapSize.set(1024, 1024);
   const d = 92;
   sunLight.shadow.camera.left = -d; sunLight.shadow.camera.right = d;
@@ -85,28 +114,47 @@ export function createSkySystem(scene: THREE.Scene, allowShadows: boolean): SkyS
   scene.add(hemiLight);
 
   const cDayTop = new THREE.Color('#3f7fc4'); const cDayHor = new THREE.Color('#cfe1ef');
+  const cOverTop = new THREE.Color('#5a6775'); const cOverHor = new THREE.Color('#97a2ad');
+  const cHazeHor = new THREE.Color('#e2d2b8'); const cWinterFogHor = new THREE.Color('#b8c3ce');
   const cDawnTop = new THREE.Color('#475c8a'); const cDawnHor = new THREE.Color('#e8a67c');
   const cNightTop = new THREE.Color('#0c1424'); const cNightHor = new THREE.Color('#19253b');
   const cSunDay = new THREE.Color('#fff2db'); const cSunLow = new THREE.Color('#ffb46f');
-  const cHemiDay = new THREE.Color('#a8ccf0'); const cHemiNight = new THREE.Color('#23324d');
+  const cHemiDay = new THREE.Color('#a8ccf0'); const cHemiOver = new THREE.Color('#8e9aa6');
+  const cHemiNight = new THREE.Color('#23324d');
   const cGroundDay = new THREE.Color('#6c6853'); const cGroundNight = new THREE.Color('#1c2029');
+  const _topTmp = new THREE.Color(); const _horTmp = new THREE.Color(); const _hemiTmp = new THREE.Color();
 
-  let lastTime = -1;
   let lastShadowTime = -1;
 
   const sys: SkySystem = {
     sunLight, hemiLight, moonLight, nightFactor: 0, phase: 'Morning',
-    update(timeOfDay01: number): boolean {
+    update(
+      timeOfDay01: number,
+      solar: SolarInfo = DEFAULT_SOLAR,
+      moon: MoonInfo = DEFAULT_MOON,
+      weather: SkyWeatherInput = DEFAULT_WEATHER,
+    ): boolean {
       const wrapped = ((timeOfDay01 % 1) + 1) % 1;
-      if (Math.abs(wrapped - lastTime) < 0.00008 && lastTime >= 0) return false;
-      lastTime = wrapped;
       const hour = wrapped * 24;
-      const angle = ((hour - 6) / 24) * Math.PI * 2;
-      const sx = Math.cos(angle) * 0.85;
-      const sy = Math.sin(angle);
-      const sz = 0.36;
+
+      // Map hour onto seasonal sunrise/sunset so day length visibly changes across the year
+      let sunAngle: number;
+      if (hour >= solar.sunriseHour && hour <= solar.sunsetHour) {
+        sunAngle = ((hour - solar.sunriseHour) / Math.max(1, solar.dayLengthHours)) * Math.PI;
+      } else {
+        const nightLen = 24 - solar.dayLengthHours;
+        const hrsPastSet = hour > solar.sunsetHour ? hour - solar.sunsetHour : hour + (24 - solar.sunsetHour);
+        sunAngle = Math.PI + (hrsPastSet / Math.max(1, nightLen)) * Math.PI;
+      }
+
+      const sx = Math.cos(sunAngle) * 0.85;
+      const sy = Math.sin(sunAngle);
+      const sz = 0.36 + (solar.dayLengthHours - 12.2) * -0.04;
       uniforms.uSunDir.value.set(sx, sy, sz).normalize();
       uniforms.uMoonDir.value.set(-sx, -sy, -sz).normalize();
+      uniforms.uCloud.value = weather.cloudCover;
+      uniforms.uMoonIllum.value = moon.illumination;
+      uniforms.uFlash.value = weather.lightningFlash;
 
       const day = THREE.MathUtils.smoothstep(sy, -0.14, 0.25);
       const twilight = Math.max(0, 1 - Math.abs(sy) / 0.28) * THREE.MathUtils.smoothstep(sy, -0.22, 0.06);
@@ -114,20 +162,50 @@ export function createSkySystem(scene: THREE.Scene, allowShadows: boolean): SkyS
       uniforms.uNight.value = night;
       sys.nightFactor = night;
 
-      uniforms.uTopColor.value.copy(cNightTop).lerp(cDayTop, day).lerp(cDawnTop, twilight * 0.65);
-      uniforms.uHorizonColor.value.copy(cNightHor).lerp(cDayHor, day).lerp(cDawnHor, twilight * 0.88);
+      const overcast = Math.min(1, weather.cloudCover * 0.65 + weather.rainIntensity * 0.65);
+      _topTmp.copy(cDayTop).lerp(cOverTop, overcast);
+      _horTmp.copy(cDayHor).lerp(cOverHor, overcast);
+      if (weather.season === 'Summer' && weather.fogDensity > 0.15 && weather.rainIntensity < 0.1) {
+        _horTmp.lerp(cHazeHor, Math.min(0.65, weather.fogDensity));
+      } else if (weather.season === 'Winter' && weather.fogDensity > 0.15) {
+        _horTmp.lerp(cWinterFogHor, Math.min(0.7, weather.fogDensity));
+      }
+
+      uniforms.uTopColor.value.copy(cNightTop).lerp(_topTmp, day).lerp(cDawnTop, twilight * 0.6 * (1 - overcast * 0.6));
+      uniforms.uHorizonColor.value.copy(cNightHor).lerp(_horTmp, day).lerp(cDawnHor, twilight * 0.85 * (1 - overcast * 0.65));
+      if (weather.lightningFlash > 0.01) {
+        uniforms.uHorizonColor.value.lerp(cDayHor, weather.lightningFlash * 0.55);
+      }
+
       fog.color.copy(uniforms.uHorizonColor.value);
+      fog.density = 0.0036 + weather.fogDensity * 0.02 + weather.rainIntensity * 0.0065;
       (scene.background as THREE.Color).copy(uniforms.uHorizonColor.value);
 
+      const sunDim = 1 - Math.min(0.72, weather.cloudCover * 0.45 + weather.rainIntensity * 0.45);
       sunLight.position.copy(uniforms.uSunDir.value).multiplyScalar(140);
-      sunLight.intensity = Math.max(0, sy > -0.08 ? day * 2.55 : 0);
+      sunLight.intensity = Math.max(0, sy > -0.08 ? day * 2.55 * sunDim : 0) + weather.lightningFlash * 2.8;
       sunLight.color.copy(cSunLow).lerp(cSunDay, THREE.MathUtils.smoothstep(sy, 0.02, 0.35));
+
+      // Moon phase directly scales night brightness! (0.28 New Moon .. 1.05 Full Moon)
+      const moonBright = 0.25 + moon.illumination * 0.8;
+      const moonCloudDim = 1 - weather.cloudCover * 0.45;
       moonLight.position.copy(uniforms.uMoonDir.value).multiplyScalar(120);
-      moonLight.intensity = night * 0.72;
-      hemiLight.color.copy(cHemiNight).lerp(cHemiDay, day);
+      moonLight.intensity = night * 0.85 * moonBright * moonCloudDim;
+
+      _hemiTmp.copy(cHemiDay).lerp(cHemiOver, overcast * 0.7);
+      hemiLight.color.copy(cHemiNight).lerp(_hemiTmp, day);
       hemiLight.groundColor.copy(cGroundNight).lerp(cGroundDay, day);
-      hemiLight.intensity = 0.42 + day * 0.62;
-      sys.phase = hour < 5.5 ? 'Night' : hour < 7.5 ? 'Dawn' : hour < 12 ? 'Morning' : hour < 17.5 ? 'Afternoon' : hour < 19.5 ? 'Dusk' : 'Night';
+      const nightAmb = 0.24 + moon.illumination * 0.26;
+      hemiLight.intensity = (nightAmb + day * (0.68 - overcast * 0.14)) + weather.lightningFlash * 0.65;
+
+      // Dynamic phase label aligned with seasonal sunrise/sunset
+      sys.phase =
+        hour < solar.sunriseHour - 0.5 || hour >= solar.sunsetHour + 1.1 ? 'Night'
+          : hour < solar.sunriseHour + 1.2 ? 'Dawn'
+          : hour < 12 ? 'Morning'
+          : hour < Math.max(13, solar.sunsetHour - 0.8) ? 'Afternoon'
+          : hour < solar.sunsetHour + 1.1 ? 'Dusk'
+          : 'Night';
 
       if (lastShadowTime < 0 || Math.abs(wrapped - lastShadowTime) >= 0.0025 || Math.abs(wrapped - lastShadowTime) > 0.5) {
         lastShadowTime = wrapped;
@@ -144,6 +222,6 @@ export function createSkySystem(scene: THREE.Scene, allowShadows: boolean): SkyS
     },
     dispose() { skyGeo.dispose(); skyMat.dispose(); },
   };
-  sys.update(9.5 / 24);
+  sys.update(6 / 24, DEFAULT_SOLAR, DEFAULT_MOON, DEFAULT_WEATHER);
   return sys;
 }
