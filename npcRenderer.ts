@@ -1,4 +1,4 @@
-// npcRenderer.ts — Decoupled Three.js bridge syncing 30 citizen rigs with Render Engine v1.0 culling
+// npcRenderer.ts — Decoupled Three.js bridge syncing citizen rigs with Render Engine v2.0 culling and LOD
 import * as THREE from 'three';
 import type { BuildingCullEntry } from './buildInteriorMesh';
 import { animateNpcRig, createNpcRig, createNpcSharedGeos, type NpcRig } from './npcModel';
@@ -8,6 +8,7 @@ import type { RenderEngine } from './renderEngine';
 export interface NpcRenderer {
   readonly group: THREE.Group;
   visibleCount: number;
+  culledCount: number;
   update(camera: THREE.PerspectiveCamera, elapsedSec: number, activeBuildingId?: string | null): void;
   raycastNpc(ndcX: number, ndcY: number, camera: THREE.Camera, px: number, pz: number): string | null;
   dispose(): void;
@@ -27,10 +28,8 @@ export function createNpcRenderer(
   const hitMeshes: THREE.Mesh[] = [];
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
-  const _frustum = new THREE.Frustum();
-  const _proj = new THREE.Matrix4();
-  const _sphere = new THREE.Sphere(new THREE.Vector3(), 1.45);
   let visibleCount = 0;
+  let culledCount = 0;
 
   for (const npc of sim.npcs) {
     const rig = createNpcRig(npc, sharedGeos);
@@ -39,16 +38,11 @@ export function createNpcRenderer(
     hitMeshes.push(rig.hitMesh);
   }
 
-  // Keep reference so unused param lint stays happy while respecting Render Engine v1.0 ownership
-  void renderEngine;
-
   const update = (camera: THREE.PerspectiveCamera, elapsedSec: number, activeBuildingId: string | null = null) => {
-    camera.updateMatrixWorld(false);
-    _proj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    _frustum.setFromProjectionMatrix(_proj);
     const cx = camera.position.x;
     const cz = camera.position.z;
     let shown = 0;
+    let culled = 0;
 
     for (let i = 0; i < rigs.length; i++) {
       const npc = sim.npcs[i];
@@ -57,31 +51,31 @@ export function createNpcRenderer(
       if (npc.locationKind === 'interior') {
         if (!activeBuildingId || npc.buildingId !== activeBuildingId) {
           rig.root.visible = false;
+          culled++;
           continue;
         }
         const entry = npc.buildingId ? entryByBuilding.get(npc.buildingId) : null;
         if (!entry || !entry.interiorGroup.visible) {
           rig.root.visible = false;
+          culled++;
           continue;
         }
       }
       const dx = npc.x - cx;
       const dz = npc.z - cz;
       const distSq = dx * dx + dz * dz;
-      if (distSq > camera.far * camera.far) {
+      if (!renderEngine.isSphereVisible(npc.x, npc.y + 0.85, npc.z, 1.45)) {
         rig.root.visible = false;
-        continue;
-      }
-      _sphere.center.set(npc.x, npc.y + 0.85, npc.z);
-      if (!_frustum.intersectsSphere(_sphere)) {
-        rig.root.visible = false;
+        culled++;
         continue;
       }
       rig.root.visible = true;
+      renderEngine.lod.classify(distSq, true);
       animateNpcRig(rig, npc, elapsedSec, distSq);
       shown++;
     }
     visibleCount = shown;
+    culledCount = culled;
   };
 
   const raycastNpc = (ndcX: number, ndcY: number, camera: THREE.Camera, px: number, pz: number): string | null => {
@@ -104,6 +98,7 @@ export function createNpcRenderer(
   return {
     group,
     get visibleCount() { return visibleCount; },
+    get culledCount() { return culledCount; },
     update,
     raycastNpc,
     dispose: () => {

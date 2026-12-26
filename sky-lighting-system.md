@@ -1,9 +1,9 @@
 # Sky & Day/Night Lighting System
 
-- **Current Version:** `0.1.8`
+- **Current Version:** `0.5.0`
 - **Primary Module:** `skySystem.ts`
 - **Status:** Active
-- **Last Updated:** 2026-12-24
+- **Last Updated:** 2026-12-25
 
 > **Maintenance Rule:** Whenever the Sky & Day/Night Lighting System changes, add a new version entry at the top of **Version History & Changelog** below (never delete old entries) and update the technical sections in the same turn as `changelog.md`.
 
@@ -27,6 +27,11 @@ It exposes `nightFactor` (`0` = bright day, `1` = full night) so **Town Engine**
 - **Blackout Integration:** When GJ Electricity is offline, `engine.ts` passes `0` instead of `sky.nightFactor` to `mats.updateNight(...)` and `interior.update(...)` while the sky dome, stars, and moon continue cycling normally.
 
 ## Version History & Changelog
+
+### 0.5.0 — 2026-12-25
+- Added cool non-shadow-casting `rimLight` fill so shaded building facades retain architectural form.
+- Tightened directional sun shadow frustum (`d = 72 m`) and recentered `sunLight.target` on the active player position snapped to `4 m` grid increments so shadows cover the East expansion without swimming.
+- Expanded `sky.update()` dirty-check trigger to detect sun angle, snapped focus, and overcast changes (`>= 0.12`).
 
 ### 0.1.8 — 2026-12-24
 - No changes to sky dome or shadow arc; continues driving day/night lighting across updated building interiors and outdoor street life.

@@ -4,11 +4,13 @@ import type { TownEngine } from './engine';
 import { findContainingBuilding } from './floorHeight';
 import { createHeadlessActions } from './headlessActions';
 import type { ToolMode } from './breakableTypes';
+import type { BuildingGeometryReport } from './buildingGeometryCheck';
 import { createHeadlessBreakable } from './headlessBreakable';
 import { findBuildingByQuery, runTownCheck } from './headlessChecks';
 import { runExpansionCheck } from './headlessExpansion';
 import { buildNavGrid, findPath } from './pathfinder';
 import { getNearestDoor } from './playerController';
+import type { QualityLevel } from './types';
 import { APP_VERSION } from './version';
 import { WEATHER_CONDITIONS, type WeatherCondition } from './weatherSystem';
 
@@ -42,7 +44,12 @@ declare global {
       setTool(mode: ToolMode): Record<string, unknown>;
       breakAt(x: number, z: number, radius?: number, dmg?: number): Record<string, unknown>;
       damageBuilding(id: string, amount?: number): Record<string, unknown>;
+      pushNpc(id: string, vx: number, vz: number): Record<string, unknown>;
+      geometryCheck(): BuildingGeometryReport;
       breakableStats(): Record<string, unknown>;
+      setQuality(q: QualityLevel): Record<string, unknown>;
+      setFpsCap(cap: 30 | 60): Record<string, unknown>;
+      setShadows(enabled: boolean): Record<string, unknown>;
       screenshot(): string;
     };
   }
@@ -211,9 +218,21 @@ export function attachHeadlessApi(engine: TownEngine): () => void {
       return runTownCheck(engine.plan, nav, runtimeErrors, engine.interior, activeB?.id ?? null);
     },
     renderStats: () => ({ ...engine.renderEngine.getStats() }),
+    setQuality: (q: QualityLevel) => {
+      engine.setQuality(q);
+      return { ok: true, quality: engine.quality, renderStats: { ...engine.renderEngine.getStats() } };
+    },
+    setFpsCap: (cap: 30 | 60) => {
+      engine.setFpsCap(cap);
+      return { ok: true, fpsCap: engine.fpsCap };
+    },
+    setShadows: (enabled: boolean) => {
+      engine.setShadows(enabled);
+      return { ok: true, shadowsEnabled: engine.shadowsEnabled, renderStats: { ...engine.renderEngine.getStats() } };
+    },
     npcs: () => engine.npcSim.listSummaries(),
     npc: (id: string) => { const s = engine.npcSim.getSnapshot(id); return s ? { ...s } : null; },
-    npcStats: () => ({ ...engine.npcSim.metrics, renderedNpcs: engine.npcRenderer.visibleCount }),
+    npcStats: () => ({ ...engine.npcSim.metrics, renderedNpcs: engine.npcRenderer.visibleCount, culledNpcs: engine.npcRenderer.culledCount }),
     screenshot: () => engine.screenshot(),
   };
 

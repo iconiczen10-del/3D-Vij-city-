@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createTownEngine, type TownEngine } from './engine';
 import { attachHeadlessApi } from './headlessApi';
 import { ContextLostNotice, HudBottomCenter } from './HudOverlays';
+import { hudOpacityFromPrefs, hudScaleFromSize, loadHudPrefs, saveHudPrefs, type HudPrefs } from './hudPrefs';
 import { HudTopBar } from './HudTopBar';
 import { Joystick } from './Joystick';
 import { drawMinimap } from './minimap';
@@ -12,6 +13,7 @@ import { RenderDebugOverlay } from './RenderDebugOverlay';
 import { FullscreenRestoreButton, requestFullscreenLandscape, RotateOverlay, StartOverlay } from './StartOverlay';
 import { ToolBar } from './ToolBar';
 import type { AudioSettings } from './townAudio';
+import { TownMapModal } from './TownMapModal';
 import type { HudSnapshot, QualityLevel } from './types';
 import { useViewportState } from './useViewportState';
 import { APP_NAME, DEFAULT_SEED } from './version';
@@ -43,23 +45,35 @@ export default function App() {
   const { isPortrait, fsLost, setFsLost } = useViewportState(cfg.headless, engineRef);
   const [seed, setSeed] = useState(cfg.seed);
   const [quality, setQuality] = useState<QualityLevel>(defaultQuality);
+  const [fpsCap, setFpsCap] = useState<30 | 60>(60);
+  const [shadowsEnabled, setShadowsEnabled] = useState<boolean>(true);
   const [renderDebug, setRenderDebug] = useState(cfg.debug);
+  const [hudPrefs, setHudPrefs] = useState<HudPrefs>(loadHudPrefs);
+  const [mapOpen, setMapOpen] = useState(false);
   const [hud, setHud] = useState<HudSnapshot>(INIT_HUD);
   const [contextLost, setContextLost] = useState(false);
   const [showLookHint, setShowLookHint] = useState(true);
   const [audioSettings, setAudioSettings] = useState<AudioSettings>({
     muted: false, master: 0.75, ambience: 0.7, weather: 0.8, sfx: 0.8,
   });
+  const updateHudPrefs = (partial: Partial<HudPrefs>) => {
+    setHudPrefs((prev) => { const next = { ...prev, ...partial }; saveHudPrefs(next); return next; });
+  };
 
   useEffect(() => {
     const mount = mountRef.current; if (!mount) return;
     const engine = createTownEngine(mount, cfg.seed, quality, setContextLost);
     engineRef.current = engine;
+    setFpsCap(engine.fpsCap);
+    setShadowsEnabled(engine.shadowsEnabled);
     setAudioSettings(engine.getAudioSettings());
     const detachHeadless = cfg.headless ? attachHeadlessApi(engine) : undefined;
     const onDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.code === 'F3') { e.preventDefault(); setRenderDebug((v) => !v); return; }
-      if (!(e.target instanceof HTMLInputElement)) engine.player.keys.add(e.code);
+      if (e.code === 'KeyM') { e.preventDefault(); setMapOpen((v) => !v); return; }
+      if (e.code === 'Escape') { setMapOpen(false); return; }
+      engine.player.keys.add(e.code);
     };
     const onUp = (e: KeyboardEvent) => engine.player.keys.delete(e.code);
     window.addEventListener('keydown', onDown);
@@ -67,7 +81,7 @@ export default function App() {
     const timer = window.setInterval(() => {
       const snap = engine.getHud();
       setHud(snap);
-      if (mapRef.current) drawMinimap(mapRef.current, engine.plan, snap.playerX, snap.playerZ, snap.yaw, engine.npcSim.npcs);
+      if (mapRef.current) drawMinimap(mapRef.current, engine.plan, snap.playerX, snap.playerZ, snap.yaw, engine.npcSim.npcs, engine.getVehicles());
     }, 150);
     return () => {
       window.clearInterval(timer);
@@ -85,7 +99,7 @@ export default function App() {
     setStarted(true);
   };
   const onLookDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!started || isPortrait || lookPtr.current) return;
+    if (!started || isPortrait || mapOpen || lookPtr.current) return;
     lookPtr.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 };
     e.currentTarget.setPointerCapture(e.pointerId);
     if (showLookHint) setShowLookHint(false);
@@ -105,6 +119,10 @@ export default function App() {
     }
   };
 
+  const hudOpacity = hudOpacityFromPrefs(hudPrefs);
+  const hudScale = hudScaleFromSize(hudPrefs.size);
+  const hudClusterStyle = { opacity: hudOpacity, transform: `scale(${hudScale})` };
+
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-[#1b242c] select-none touch-none">
       <div ref={mountRef} className="absolute inset-0 h-full w-full" />
@@ -112,16 +130,26 @@ export default function App() {
       {started && (
         <div className="hud-safe pointer-events-none absolute inset-0 z-20 flex flex-col justify-between">
           <div className="flex items-start justify-between gap-2">
-            <div className="flex flex-col gap-1">
-              <canvas ref={mapRef} width={116} height={96} aria-label="Town minimap" className="rounded-lg border border-white/20 bg-[#1c2520] shadow-md" />
-              <span className="px-0.5 text-[11px] font-medium tracking-wide text-white/85 drop-shadow">{APP_NAME}</span>
-              <RenderDebugOverlay visible={renderDebug} stats={hud.renderStats} />
-              <NpcInspector npc={hud.selectedNpc ?? null} onClose={() => { engineRef.current?.clearSelectedNpc(); if (engineRef.current) setHud(engineRef.current.getHud()); }} />
-            </div>
+            {hudPrefs.visible ? (
+              <div style={hudClusterStyle} className="origin-top-left flex flex-col gap-1">
+                <button
+                  type="button"
+                  onClick={() => setMapOpen(true)}
+                  aria-label="Open full town map"
+                  className="pointer-events-auto overflow-hidden rounded-lg border border-black/15 bg-[#f1f3f4] shadow-md transition-transform hover:brightness-[0.98] active:scale-[0.98]"
+                >
+                  <canvas ref={mapRef} width={116} height={96} className="block" />
+                </button>
+                <span className="px-0.5 text-[11px] font-medium tracking-wide text-white/90 drop-shadow">{APP_NAME} · Map (M)</span>
+                <RenderDebugOverlay visible={renderDebug} stats={hud.renderStats} />
+                <NpcInspector npc={hud.selectedNpc ?? null} onClose={() => { engineRef.current?.clearSelectedNpc(); if (engineRef.current) setHud(engineRef.current.getHud()); }} />
+              </div>
+            ) : <div />}
             <div className="flex flex-col items-end gap-1.5">
               <HudTopBar
-                hud={hud} quality={quality} seed={seed}
+                hud={hud} quality={quality} fpsCap={fpsCap} shadowsEnabled={shadowsEnabled} seed={seed}
                 renderDebug={renderDebug} onToggleDebug={() => setRenderDebug((v) => !v)}
+                hudPrefs={hudPrefs} onHudPrefsChange={updateHudPrefs}
                 audioSettings={audioSettings}
                 onAudioChange={(partial) => {
                   const eng = engineRef.current;
@@ -132,27 +160,36 @@ export default function App() {
                 }}
                 onSpeed={(s) => { engineRef.current?.setSpeed(s); engineRef.current?.setPaused(false); if (engineRef.current) setHud(engineRef.current.getHud()); }}
                 onTogglePause={() => { if (!engineRef.current) return; engineRef.current.setPaused(!engineRef.current.paused); setHud(engineRef.current.getHud()); }}
-                onQuality={(q) => { setQuality(q); engineRef.current?.setQuality(q); }}
+                onQuality={(q) => { setQuality(q); engineRef.current?.setQuality(q); if (engineRef.current) setHud(engineRef.current.getHud()); }}
+                onFpsCap={(cap) => { setFpsCap(cap); engineRef.current?.setFpsCap(cap); if (engineRef.current) setHud(engineRef.current.getHud()); }}
+                onShadows={(en) => { setShadowsEnabled(en); engineRef.current?.setShadows(en); if (engineRef.current) setHud(engineRef.current.getHud()); }}
                 onRegenerate={(next) => { setSeed(next); engineRef.current?.regenerate(next); if (engineRef.current) setHud(engineRef.current.getHud()); }}
                 onForceWeather={(c) => { engineRef.current?.forceWeather(c); if (engineRef.current) setHud(engineRef.current.getHud()); }}
               />
-              <FullscreenRestoreButton visible={fsAllowed && fsLost && !cfg.headless} onRestore={handleStart} />
+              {hudPrefs.visible && <FullscreenRestoreButton visible={fsAllowed && fsLost && !cfg.headless} onRestore={handleStart} />}
             </div>
           </div>
-          <div className="flex items-end justify-between gap-3">
-            <Joystick onMove={(x, y) => { if (engineRef.current) { engineRef.current.player.joyX = x; engineRef.current.player.joyY = y; } }} />
-            <HudBottomCenter
-              hud={hud}
-              onToggleDoor={(id) => { engineRef.current?.interior.toggleDoor(id); if (engineRef.current) setHud(engineRef.current.getHud()); }}
-              onToggleLight={(id) => { engineRef.current?.interior.toggleLight(id); if (engineRef.current) setHud(engineRef.current.getHud()); }}
-            />
-            <div className="flex flex-col items-end gap-1">
-              {showLookHint && !cfg.headless && <span className="text-right text-[11px] text-white/70 drop-shadow">Drag to look · tap to use</span>}
-              <ToolBar tool={hud.toolMode ?? 'hand'} onSelect={(t) => { engineRef.current?.setTool(t); if (engineRef.current) setHud(engineRef.current.getHud()); }} />
+          {hudPrefs.visible && (
+            <div className="flex items-end justify-between gap-3">
+              <div style={hudClusterStyle} className="origin-bottom-left">
+                <Joystick onMove={(x, y) => { if (engineRef.current) { engineRef.current.player.joyX = x; engineRef.current.player.joyY = y; } }} />
+              </div>
+              <div style={hudClusterStyle} className="origin-bottom">
+                <HudBottomCenter
+                  hud={hud}
+                  onToggleDoor={(id) => { engineRef.current?.interior.toggleDoor(id); if (engineRef.current) setHud(engineRef.current.getHud()); }}
+                  onToggleLight={(id) => { engineRef.current?.interior.toggleLight(id); if (engineRef.current) setHud(engineRef.current.getHud()); }}
+                />
+              </div>
+              <div style={hudClusterStyle} className="origin-bottom-right flex flex-col items-end gap-1">
+                {showLookHint && !cfg.headless && <span className="text-right text-[11px] text-white/70 drop-shadow">Drag to look · tap to use</span>}
+                <ToolBar tool={hud.toolMode ?? 'hand'} onSelect={(t) => { engineRef.current?.setTool(t); if (engineRef.current) setHud(engineRef.current.getHud()); }} />
+              </div>
             </div>
-          </div>
+          )}
         </div>
       )}
+      <TownMapModal open={mapOpen && started && !isPortrait} engine={engineRef.current} onClose={() => setMapOpen(false)} />
       <StartOverlay visible={!started && !isPortrait} onStart={handleStart} />
       <RotateOverlay visible={isPortrait} />
       <ContextLostNotice visible={contextLost} />

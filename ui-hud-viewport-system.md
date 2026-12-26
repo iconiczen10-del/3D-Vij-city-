@@ -1,9 +1,9 @@
 # UI, HUD & Viewport System
 
-- **Current Version:** `0.1.8`
-- **Primary Modules:** `App.tsx`, `HudTopBar.tsx`, `HudOverlays.tsx`
+- **Current Version:** `0.6.0`
+- **Primary Modules:** `App.tsx`, `HudTopBar.tsx`, `HudOverlays.tsx`, `TownMapModal.tsx`
 - **Status:** Active
-- **Last Updated:** 2026-12-24
+- **Last Updated:** 2026-12-25
 
 > **Maintenance Rule:** Whenever the UI, HUD & Viewport System changes, add a new version entry at the top of **Version History & Changelog** below (never delete old entries) and update the technical sections in the same turn as `changelog.md`.
 
@@ -28,7 +28,13 @@ UI avoids `backdrop-filter` / `backdrop-blur` over WebGL to preserve smooth mobi
 | `ToolBar.tsx` | 3-button God-mode switcher (`Hand · Hammer · Force`) |
 | `RenderDebugOverlay.tsx` | Optional Render Engine v1.0 telemetry panel (off by default; `?renderDebug` or `F3`) |
 | `Joystick.tsx` | Multi-touch virtual movement joystick |
-| `minimap.ts` | 2D Canvas live town minimap showing roads, buildings, player arrow, and outdoor citizen dots |
+| `minimap.ts` | Light-theme 2D Canvas corner minimap matching the full map palette; clickable to open `TownMapModal` |
+| `hudPrefs.ts` | Persistent `localStorage` (`vij_hud_prefs`) store for HUD visibility, transparency (`0–80%`), and size |
+| `HudSettingsSection.tsx` | Settings controls for HUD transparency slider, size selector, and Turn off/on HUD toggle |
+| `TownMapModal.tsx` + `useMapInteractions.ts` | Full-screen interactive light town map with drag pan, wheel/pinch zoom, controls, and hit-testing |
+| `mapRenderer.ts`, `mapMarkers.ts`, `mapActors.ts`, `mapLabelHelper.ts` | High-DPI cartographic base layer, collision-free labels, building pins, bus stops, live NPCs/vehicles, and scale bar |
+| `mapCatalog.ts`, `mapLandmarks.ts`, `mapCamera.ts` | Palette, category pin styles, road/district naming, landmark metadata, and camera/hit-test math |
+| `MapInfoCard.tsx`, `MapInfoSections.tsx`, `MapInfoExtra.tsx` | Crisp white floating cards for clicked buildings, landmarks, bus stops, citizens, and vehicles |
 
 ## Activity Labels (`NpcInspector.tsx`)
 
@@ -40,6 +46,15 @@ Friendly UI labels map internal activity values:
 - All other activities display capitalized (`sleep`, `work`, `eat`, `shop`, `socialize`, `commute`, `flee`, `idle`).
 
 ## Version History & Changelog
+
+### 0.6.0 — 2026-12-25
+- Added full-screen clickable light-theme **Town Map** (`TownMapModal.tsx`, `mapRenderer.ts`, `mapMarkers.ts`, `mapActors.ts`, `mapLabelHelper.ts`, `mapCatalog.ts`, `mapLandmarks.ts`, `mapCamera.ts`, `useMapInteractions.ts`, `MapInfoCard.tsx`, `MapInfoSections.tsx`, `MapInfoExtra.tsx`) opened via the corner minimap or `M`.
+- Restyled `minimap.ts` to match the daylight atlas aesthetic and display live moving vehicles alongside citizens.
+- Added persistent HUD display controls (`hudPrefs.ts`, `HudSettingsSection.tsx`): **HUD transparency (`0%`–`80%`)**, **HUD size (`Small` / `Normal` / `Large`)**, and **Turn off HUD** (leaving **only the Settings gear button** at `100%` opacity).
+
+### 0.5.0 — 2026-12-25
+- Added **FPS target (`30` · `60`)** and **Sun shadows (`ON` / `OFF`)** controls inside `HudTopBar.tsx` Settings popover, wired live through `App.tsx` to `TownEngine`.
+- Expanded `RenderDebugOverlay.tsx` for **Render Engine v2.0** (spatial grid cells queried/total, active occluders, vehicles & citizens visible/culled, `LOD (0/1/2)`, FPS target, sun shadow state).
 
 ### 0.1.8 — 2026-12-24
 - Updated `NpcInspector.tsx` to format `sit_bench`, `park_walk`, `jog`, and `stumble` into clear labels.

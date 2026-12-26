@@ -1,25 +1,51 @@
-// renderEngine.ts — Render Engine v1.0 controller integrating frustum, occlusion, instancing, interior culling, and stats
+// renderEngine.ts — Render Engine v2.0 controller for spatial-grid frustum, occlusion, LOD, instancing, interiors, and stats
 import type * as THREE from 'three';
 import type { BuildingCullEntry } from './buildInteriorMesh';
 import { FrustumCullingManager } from './frustumCullingManager';
 import { InstancedRenderingManager } from './instancedRenderingManager';
 import { updateInteriorVisibility } from './interiorCull';
+import { LodManager } from './lodManager';
 import { OcclusionCullingManager } from './occlusionCullingManager';
 import { RenderStats, type RenderStatsSnapshot } from './renderStats';
-import type { BuildingData } from './types';
+import type { BuildingData, QualityLevel } from './types';
 
-export const RENDER_ENGINE_NAME = 'Render Engine v1.0';
+export const RENDER_ENGINE_NAME = 'Render Engine v2.0';
 
 export class RenderEngine {
   public readonly name = RENDER_ENGINE_NAME;
   public readonly frustum = new FrustumCullingManager();
   public readonly occlusion = new OcclusionCullingManager();
   public readonly instancing = new InstancedRenderingManager();
+  public readonly lod = new LodManager();
   public readonly stats = new RenderStats();
   public enableFrustum = true;
   public enableOcclusion = true;
   private interiorEntries: BuildingCullEntry[] = [];
   private totalBuildingInteriors = 0;
+
+  public setQuality(q: QualityLevel): void {
+    this.lod.setQuality(q);
+    this.frustum.markDirty();
+  }
+
+  public setConfig(fpsCap: 30 | 60, shadowsEnabled: boolean): void {
+    this.stats.setConfig(fpsCap, shadowsEnabled);
+  }
+
+  public invalidateOccluder(id: string): void {
+    if (this.occlusion.setOccluderActive(id, false)) this.frustum.markDirty();
+  }
+
+  public isSphereVisible(x: number, y: number, z: number, radius: number): boolean {
+    return this.lod.isSphereVisible(x, y, z, radius);
+  }
+
+  public reportActors(vehVis: number, vehCull: number, npcVis: number, npcCull: number): void {
+    this.stats.setActorCounts(
+      vehVis, vehCull, npcVis, npcCull,
+      this.lod.lod0Count, this.lod.lod1Count, this.lod.lod2Count,
+    );
+  }
 
   public configureWorld(buildings: BuildingData[], interiorEntries: BuildingCullEntry[]): void {
     this.occlusion.registerBuildingOccluders(buildings);
@@ -32,12 +58,16 @@ export class RenderEngine {
     this.frustum.clear();
     this.occlusion.clear();
     this.instancing.clear();
+    this.lod.reset();
     this.interiorEntries = [];
     this.totalBuildingInteriors = 0;
     this.stats.reset();
   }
 
-  /** Executes Render Engine v1.0 culling pipeline and returns count of visible interiors. */
+  public beginFrame(camera: THREE.PerspectiveCamera): void {
+    this.lod.beginFrame(camera);
+  }
+
   public update(
     camera: THREE.PerspectiveCamera,
     activeBuilding: BuildingData | null,
@@ -47,7 +77,6 @@ export class RenderEngine {
   ): number {
     const t0 = this.stats.nowMs();
     const activeId = activeBuilding?.id ?? '';
-
     const entries = this.frustum.entries;
     let frustumCulled = 0;
     let occlusionCulled = 0;
@@ -63,12 +92,8 @@ export class RenderEngine {
 
     if (this.enableOcclusion) {
       occlusionCulled = this.occlusion.update(
-        entries,
-        camera.position.x,
-        camera.position.y,
-        camera.position.z,
-        activeId,
-        changed || !this.enableFrustum,
+        entries, camera.position.x, camera.position.y, camera.position.z,
+        activeId, changed || !this.enableFrustum,
       );
     } else {
       for (let i = 0; i < entries.length; i++) {
@@ -77,41 +102,32 @@ export class RenderEngine {
       }
     }
 
-    // Apply combined frustum + occlusion visibility to every registered object
     let visibleObjects = 0;
     for (let i = 0; i < entries.length; i++) {
       const e = entries[i];
-      if (e.object.userData.collapsed) {
-        e.object.visible = false;
-        continue;
-      }
+      if (e.object.userData.collapsed) { e.object.visible = false; continue; }
       const show = e.inFrustum && !e.occluded;
       e.object.visible = show;
       if (show) visibleObjects++;
     }
 
-    // Coordinate interior culling cleanly alongside exterior frustum/occlusion culling
     updateInteriorVisibility(this.interiorEntries, activeBuilding, px, pz, yaw);
-    let actualVisibleInteriors = 0;
+    let visibleInteriors = 0;
     for (let i = 0; i < this.interiorEntries.length; i++) {
       const ie = this.interiorEntries[i];
       const host = ie.interiorGroup.parent?.parent;
       if (host && !host.visible) ie.interiorGroup.visible = false;
-      if (ie.interiorGroup.visible) actualVisibleInteriors++;
+      if (ie.interiorGroup.visible) visibleInteriors++;
     }
-    const interiorCulled = Math.max(0, this.totalBuildingInteriors - actualVisibleInteriors);
 
-    const cullCpuMs = this.stats.nowMs() - t0;
     this.stats.setInstancingCounts(this.instancing.meshCount, this.instancing.totalInstances);
     this.stats.setCullingCounts(
-      entries.length,
-      visibleObjects,
-      frustumCulled,
-      occlusionCulled,
-      interiorCulled,
-      cullCpuMs,
+      entries.length, visibleObjects, frustumCulled, occlusionCulled,
+      Math.max(0, this.totalBuildingInteriors - visibleInteriors),
+      this.stats.nowMs() - t0,
+      this.frustum.gridCellsTotal, this.frustum.gridCellsQueried, this.occlusion.activeCount,
     );
-    return actualVisibleInteriors;
+    return visibleInteriors;
   }
 
   public recordRender(dtSec: number, renderer: THREE.WebGLRenderer): void {

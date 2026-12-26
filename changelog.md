@@ -1,4 +1,117 @@
-# Changelog
+# Vij Town — Changelog
+
+> **Current Release:** `v0.6.0` (2026-12-25) · **Scope:** 33 enterable buildings · 171 furnished rooms · 50 autonomous citizens · 100% local & offline-ready
+>
+> **Quick Jump:** [Version Index](#version-index) · [Documentation](#engine--system-documentation) · [Release Template](#future-release-format) · [Latest Release (`0.6.0`)](#060--2026-12-25)
+
+A complete, chronological record of changes to **Vij Town**, written for both **players** (what is new, improved, or fixed in the town) and **developers / testers** (affected engines, systems, and source modules).
+
+All historical entries below (`0.1.0` → `0.6.0`) are preserved permanently in reverse chronological order.
+
+---
+
+## Version Index
+
+| Version | Date | Primary Focus | Key Engines & Systems |
+| --- | --- | --- | --- |
+| [`0.6.0`](#060--2026-12-25) | 2026-12-25 | Clickable light-theme Town Map & HUD transparency/size/hide settings | UI & HUD, Town Engine, Traffic |
+| [`0.5.0`](#050--2026-12-25) | 2026-12-25 | Render Engine v2.0 (native DPR, spatial grid, LOD, dirty-checked shadows, 30/60 FPS) | Render v2.0, Town Engine, UI & HUD |
+| [`0.4.0`](#040--2026-12-25) | 2026-12-25 | Vij Municipal Corporation (VMC), East district expansion (33 buildings, 50 citizens) | World Gen, Interiors, NPC 1.0, UI |
+| [`0.3.0`](#030--2026-12-25) | 2026-12-25 | Varied building details & weathering; expanded animated vehicle fleet | Building & Interior, Traffic, Materials |
+| [`0.2.1`](#021--2026-12-25) | 2026-12-25 | Food Pack supply chain, doorway/timer/meal simulation fixes | NPC 1.0, Supply Chain, UI, Headless |
+| [`0.2.0`](#020--2026-12-24) | 2026-12-24 | 40-day seasonal calendar, dynamic weather, ambient life, traffic & spatial audio | Calendar, Weather, Audio, Sky, Interior Cull |
+| [`0.1.8`](#018--2026-12-24) | 2026-12-24 | Expressive citizen poses, solid physics, multi-floor paths & geometry fixes | NPC 1.0, Building & Interior, Verification |
+| [`0.1.7`](#017--2026-12-24) | 2026-12-24 | Breakable Engine v1.0, full building collapse, debris & town blackout | Breakable v1.0, NPC 1.0, Audio, UI |
+| [`0.1.6`](#016--2026-12-24) | 2026-12-24 | Procedural furniture across all 125 rooms & tap-to-inspect captions | Furniture, Collision, NPC 1.0 |
+| [`0.1.5`](#015--2026-12-24) | 2026-12-24 | NPC Engine 1.0 with 30 autonomous citizens, Utility AI & relationships | NPC 1.0, UI & HUD, Headless |
+| [`0.1.4`](#014--2026-12-24) | 2026-12-24 | Render Engine v1.0 (frustum/occlusion culling, instancing, F3 debug overlay) | Render Engine, UI & HUD, Headless |
+| [`0.1.3`](#013--2026-12-24) | 2026-12-24 | Dynamic interior culling, static geometry merging & shadow dirty-checking | Interior Runtime, Materials, Render |
+| [`0.1.2`](#012--2026-12-23) | 2026-12-23 | Fullscreen landscape UX, safe-area HUD, enterable buildings, doors & lights | Interiors, UI & HUD, Headless |
+| [`0.1.1`](#011--2026-12-23) | 2026-12-23 | GitHub Pages CI deployment & Vite base path compatibility | Build & Deployment |
+| [`0.1.0`](#010--2026-12-23) | 2026-12-23 | Initial playable 3D town (22 buildings, sky cycle, controls, headless API) | Town Engine, World Gen, Controls |
+
+---
+
+## Engine & System Documentation
+
+### Project Guides
+- [`DOCS.md`](./DOCS.md) — Central documentation hub & version sync checklist
+- [`AI-PLAY.md`](./AI-PLAY.md) — Automated headless testing guide (`window.game` API)
+
+### 4 Main Engines
+
+| Engine | Doc | Primary Module | Version |
+| --- | --- | --- | --- |
+| Town Engine | [`town-engine.md`](./town-engine.md) | `engine.ts` | `0.6.0` |
+| Render Engine v2.0 | [`render-engine.md`](./render-engine.md) | `renderEngine.ts` | `0.5.0` |
+| NPC Engine 1.0 | [`npc-engine.md`](./npc-engine.md) | `npcSimulation.ts` | `0.1.8` |
+| Breakable Engine v1.0 | [`breakable-engine.md`](./breakable-engine.md) | `breakableEngine.ts` | `0.1.8` |
+
+### 10 Core Supporting Systems
+
+| System | Doc | Primary Module(s) |
+| --- | --- | --- |
+| World & Town Generation | [`world-generation-system.md`](./world-generation-system.md) | `townLayout.ts` |
+| Building & Interior Generation | [`building-interior-system.md`](./building-interior-system.md) | `interiorBuilder.ts`, `buildingMetrics.ts`, `buildWorld.ts` |
+| Procedural Furniture | [`furniture-system.md`](./furniture-system.md) | `furniturePlanner.ts`, `furnitureBuilder.ts` |
+| Interior Runtime | [`interior-runtime-system.md`](./interior-runtime-system.md) | `interiorRuntime.ts` |
+| Sky & Day/Night Lighting | [`sky-lighting-system.md`](./sky-lighting-system.md) | `skySystem.ts` |
+| Procedural Material & Texture | [`material-texture-system.md`](./material-texture-system.md) | `materialLib.ts`, `geoMerge.ts` |
+| Collision & Navigation | [`collision-navigation-system.md`](./collision-navigation-system.md) | `collision.ts`, `floorHeight.ts`, `pathfinder.ts` |
+| Player Controller | [`player-controller-system.md`](./player-controller-system.md) | `playerController.ts` |
+| UI, HUD & Viewport | [`ui-hud-viewport-system.md`](./ui-hud-viewport-system.md) | `App.tsx`, `HudTopBar.tsx`, `HudOverlays.tsx`, `TownMapModal.tsx` |
+| Headless Automation & Verification | [`headless-verification-system.md`](./headless-verification-system.md) | `headlessApi.ts`, `headlessChecks.ts`, `buildingGeometryCheck.ts` |
+
+---
+
+## Future Release Format
+
+<details>
+<summary><strong>Copy-paste template for new releases (<code>0.6.1+</code>)</strong></summary>
+
+Every new release entry is **prepended** at the top of Release History (never delete, merge, or rewrite past entries). Lead each bullet with a **plain-language player summary**, followed by affected files or systems in parentheses for developers:
+
+```markdown
+## X.Y.Z — YYYY-MM-DD
+
+### Added
+- **Feature name:** Plain-language summary of what players can see or do (`moduleA.ts`, `ComponentB.tsx`).
+
+### Changed
+- **Adjustment name:** What behavior, visual, or setting changed and why (`moduleC.ts`).
+
+### Fixed
+- **Issue fixed:** Symptom resolved and root-cause safeguard (`moduleD.ts`).
+
+### Performance
+- **Optimization name:** Measured improvement (FPS, draw calls, memory, mobile friendliness) (`moduleE.ts`).
+
+### Docs & Verification
+- Synced version to `X.Y.Z` across `version.ts`, `package.json`, `metadata.json`, `index.html`, `AI-PLAY.md`, `DOCS.md`, and affected engine/system docs.
+```
+
+Also add a matching row at the top of the **Version Index** table above linking to `#xyz--yyyy-mm-dd`.
+
+</details>
+
+---
+
+## Release History
+
+## 0.6.0 — 2026-12-25
+- **Interactive Clickable Town Map** (`mapCatalog.ts`, `mapLandmarks.ts`, `mapCamera.ts`, `mapLabelHelper.ts`, `mapActors.ts`, `mapMarkers.ts`, `mapRenderer.ts`, `useMapInteractions.ts`, `MapInfoExtra.tsx`, `MapInfoSections.tsx`, `MapInfoCard.tsx`, `TownMapModal.tsx`): click the top-left minimap (or press `M`; close with `×`, `Esc`, or `M`) to open a full-screen clean light-theme cartographic map powered by local Canvas 2D with high-DPI scaling, zero external tiles, and `ResizeObserver` support.
+- **Layers, notations & live tracking**: renders all **33 buildings** (category pastel footprints, outlines, door ticks, collapsed rubble markers, category pins, indoor occupant badges), aligned white-haloed **named streets**, **district labels**, **7 civic landmarks/zones**, **4 bus stops**, and live tracking of **50 citizens**, the **Town Bus**, and **road vehicles** with directional arrows. Progressive zoom-aware labeling with screen-space collision avoidance (`LabelPlacer`) prevents overlapping labels.
+- **Pan, zoom & clickable info cards**: pointer drag pan, wheel zoom, two-finger pinch zoom, **`+` / `−`**, **My Location**, **Fit Town**, north-up compass badge, metric scale bar, and hover cursor states. Clicking a building, landmark, bus stop, citizen, or vehicle opens a crisp white floating card with live telemetry (building rooms + tappable indoor occupants list, landmark details, citizen needs/activity/wallet/task/relationships, vehicle status/speed/distance).
+- **Light-theme corner minimap** (`minimap.ts`): restyled to match the daylight atlas palette and now shows live vehicles (Town Bus highlighted), wrapped in an accessible button with `Map (M)` hint.
+- **HUD Transparency, Size & Hide Controls** (`hudPrefs.ts`, `HudSettingsSection.tsx`, `HudTopBar.tsx`, `App.tsx`): added persistent `localStorage` (`vij_hud_prefs`) controls inside Settings for **HUD transparency (`0%`–`80%`)**, **HUD size (`Small` / `Normal` / `Large`)** with corner-anchored scaling, and **Turn off HUD / Turn on HUD**. Turning off the HUD leaves **only the Settings gear button** (and its popover when opened) visible at `100%` opacity; the gear button and Settings popover stay fully opaque even at high transparency.
+- **Vehicle & bus stop engine accessories** (`trafficSystem.ts`, `engine.ts`): added `VehicleMapSnapshot` and `getSnapshots()` on traffic, exposing `getVehicles()` and `getBusStops()` on `TownEngine`. Synced version to `0.6.0` across `version.ts`, `package.json`, `metadata.json`, `index.html`, `AI-PLAY.md`, `DOCS.md`, `ui-hud-viewport-system.md`, `town-engine.md`, `hh3_architecture.md`, and `changelog.md`.
+
+## 0.5.0 — 2026-12-25
+- **Render Engine v2.0** (`renderEngine.ts`, `lodManager.ts`, `frustumCullingManager.ts`, `occlusionCullingManager.ts`, `renderStats.ts`, `engineRender.ts`, `RenderDebugOverlay.tsx`): upgraded the rendering pipeline for sharper visuals at full native resolution with **no adaptive resolution scaling** (`low: 1.0`, `medium: 1.5`, `high: 2.0`, software WebGL: `1.0`).
+- **True 2D spatial-grid frustum culling & live collapse occlusion fixes**: activated the 32 m spatial grid in `frustumCullingManager.ts` using world-projected frustum XZ AABB cell queries with zero-GC integer frame-stamp deduplication (`gridCellsQueried / gridCellsTotal`), separating dynamic/always-visible entries. Added live `active` occluder flags and `setOccluderActive()` in `occlusionCullingManager.ts`, wired through `breakableEngine.ts` so collapsed buildings stop occluding the skyline behind rubble immediately.
+- **Centralized distance LOD & unified actor culling**: introduced `lodManager.ts` with quality-scaled `L0` / `L1` / `L2` distance cutoffs (`low: 28/60 m`, `medium: 42/95 m`, `high: 55/125 m`) and a shared frustum sphere helper. Routed building secondary details (`engine.ts`), citizens (`npcRenderer.ts`), vehicles (`trafficSystem.ts`), and outdoor supply gate crates (`supplyVisuals.ts`) through the unified pipeline while preserving strict inside-only interior culling.
+- **Higher visual quality, dirty-checked sun shadows & optional 30/60 FPS target**: added live `fpsCap` (`30` / `60`) pacing in `engineRender.ts` (default `30` on narrow touch/mobile, `60` on desktop; software WebGL keeps fence-sync pace), raised texture anisotropy cap to `16×`, enabled `PCFSoftShadowMap`, added a cool non-shadow-casting rim fill light (`rimLight`), player-following `4 m`-snapped directional sun shadow frustum (`d = 72 m`, `1024 px` medium / `2048 px` high) refreshed only when sun angle, snapped focus, overcast state, quality, or world changes (`buildGround.ts`, `skySystem.ts`, `engine.ts`), and sharpened wet-road puddle sheen (`weatherVisuals.ts`).
+- **Settings UI, debug overlay & headless API** (`HudTopBar.tsx`, `App.tsx`, `RenderDebugOverlay.tsx`, `headlessApi.ts`): added **FPS target (`30` · `60`)** and **Sun shadows (`ON` / `OFF`)** controls in Settings, expanded the `F3` / `?renderDebug` panel with grid cells, active occluders, actor visible/culled counts, `LOD (0/1/2)`, FPS target, and shadow state, and exposed `setQuality(q)`, `setFpsCap(30 | 60)`, `setShadows(enabled)`, plus TypeScript signatures for `pushNpc` and `geometryCheck` on `window.game`. Synced version to `0.5.0` across `version.ts`, `package.json`, `metadata.json`, `index.html`, `AI-PLAY.md`, `DOCS.md`, `render-engine.md`, `hh3_architecture.md`, and `changelog.md`.
 
 ## 0.4.0 — 2026-12-25
 - **Vij Municipal Corporation (VMC)** (`vmcTypes.ts`, `vmcEconomyRecords.ts`, `vmcEconomy.ts`, `vmcSimulation.ts`, `interiorVmcRooms.ts`, `furnitureVmc.ts`, `buildVmc.ts`, `VmcPanel.tsx`): established VMC as an independent municipal authority with its own bank-linked treasury (`vmc_treasury` via `vij_bank`, `$25,000` opening balance, never merged with Vijtech or Vij Capital). Added traceable ledger transactions for property tax, service fees (`$15`), building permits (`$40`), daily salaries paid directly to municipal NPCs, facility upkeep, road maintenance, waste collection, and grid/water coordination (`powerOnline`).

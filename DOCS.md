@@ -1,4 +1,4 @@
-# Vij Town — Engine & System Documentation Index (`v0.1.8`)
+# Vij Town — Engine & System Documentation Index (`v0.6.0`)
 
 Central documentation hub for all **4 main engines** and **10 supporting systems** in **Vij Town**.
 
@@ -13,15 +13,15 @@ Central documentation hub for all **4 main engines** and **10 supporting systems
 
 ## Project-Wide Docs
 
-- [`changelog.md`](./changelog.md) — Cumulative project changelog (`0.1.0` → `0.1.8`)
+- [`changelog.md`](./changelog.md) — Cumulative project changelog (`0.1.0` → `0.6.0`)
 - [`AI-PLAY.md`](./AI-PLAY.md) — Automated headless testing guide (`window.game`)
 
 ## 4 Main Engines
 
 | Engine | Document | Current Version | Primary Module |
 | --- | --- | --- | --- |
-| Town Engine | [`town-engine.md`](./town-engine.md) | `0.1.8` | `engine.ts` |
-| Render Engine v1.0 | [`render-engine.md`](./render-engine.md) | `0.1.8` | `renderEngine.ts` |
+| Town Engine | [`town-engine.md`](./town-engine.md) | `0.6.0` | `engine.ts` |
+| Render Engine v2.0 | [`render-engine.md`](./render-engine.md) | `0.5.0` | `renderEngine.ts` |
 | NPC Engine 1.0 | [`npc-engine.md`](./npc-engine.md) | `0.1.8` | `npcSimulation.ts` |
 | Breakable Engine v1.0 | [`breakable-engine.md`](./breakable-engine.md) | `0.1.8` | `breakableEngine.ts` |
 
@@ -37,7 +37,7 @@ Central documentation hub for all **4 main engines** and **10 supporting systems
 | Procedural Material & Texture | [`material-texture-system.md`](./material-texture-system.md) | `0.1.8` | `materialLib.ts`, `geoMerge.ts` |
 | Collision & Navigation | [`collision-navigation-system.md`](./collision-navigation-system.md) | `0.1.8` | `collision.ts`, `floorHeight.ts`, `pathfinder.ts` |
 | Player Controller | [`player-controller-system.md`](./player-controller-system.md) | `0.1.8` | `playerController.ts` |
-| UI, HUD & Viewport | [`ui-hud-viewport-system.md`](./ui-hud-viewport-system.md) | `0.1.8` | `App.tsx`, `HudTopBar.tsx`, `HudOverlays.tsx` |
+| UI, HUD & Viewport | [`ui-hud-viewport-system.md`](./ui-hud-viewport-system.md) | `0.6.0` | `App.tsx`, `HudTopBar.tsx`, `HudOverlays.tsx`, `TownMapModal.tsx` |
 | Headless Automation & Verification | [`headless-verification-system.md`](./headless-verification-system.md) | `0.1.8` | `headlessApi.ts`, `headlessChecks.ts`, `buildingGeometryCheck.ts` |
 
 ## Version Sync Checklist

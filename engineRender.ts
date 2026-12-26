@@ -7,6 +7,8 @@ export interface RenderSetup {
   envTex: THREE.Texture;
   isSoftGl: boolean;
   aniso: number;
+  getFpsCap(): 30 | 60;
+  setFpsCap(cap: 30 | 60): void;
   schedule(tick: () => void, isDisposed: () => boolean): void;
   cancel(): void;
   dispose(): void;
@@ -22,13 +24,18 @@ function detectSoftwareGl(): boolean {
   return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
 }
 
-export function createRenderSetup(mount: HTMLElement, onContextLost: (lost: boolean) => void): RenderSetup {
+export function createRenderSetup(
+  mount: HTMLElement,
+  onContextLost: (lost: boolean) => void,
+  initialFpsCap: 30 | 60 = 60,
+): RenderSetup {
   const isSoftGl = detectSoftwareGl();
   const renderer = new THREE.WebGLRenderer({ antialias: !isSoftGl, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.08;
   renderer.shadowMap.enabled = false;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
   renderer.domElement.style.display = 'block';
   renderer.domElement.style.width = '100%';
@@ -46,13 +53,14 @@ export function createRenderSetup(mount: HTMLElement, onContextLost: (lost: bool
 
   let frameId = 0;
   let lastFrameTs = 0;
-  const MIN_FRAME_MS = 1000 / 30;
+  let fpsCap: 30 | 60 = initialFpsCap;
+  let minFrameMs = 1000 / fpsCap;
   const schedule = (cb: () => void, isDisposed: () => boolean) => {
     if (!isSoftGl) {
       const gate = (ts: number) => {
         if (isDisposed()) return;
-        // Tolerance of 1.5ms lets 60Hz displays cleanly run every other frame at 30 FPS
-        if (lastFrameTs > 0 && ts - lastFrameTs < MIN_FRAME_MS - 1.5) {
+        // 1.5ms tolerance lets 60Hz displays pace smoothly at either 30 or 60 FPS
+        if (lastFrameTs > 0 && ts - lastFrameTs < minFrameMs - 1.5) {
           frameId = requestAnimationFrame(gate);
           return;
         }
@@ -78,7 +86,12 @@ export function createRenderSetup(mount: HTMLElement, onContextLost: (lost: bool
     renderer,
     envTex,
     isSoftGl,
-    aniso: Math.min(8, renderer.capabilities.getMaxAnisotropy()),
+    aniso: Math.min(16, renderer.capabilities.getMaxAnisotropy()),
+    getFpsCap: () => fpsCap,
+    setFpsCap: (cap: 30 | 60) => {
+      fpsCap = cap === 30 ? 30 : 60;
+      minFrameMs = 1000 / fpsCap;
+    },
     schedule,
     cancel: () => { cancelAnimationFrame(frameId); clearTimeout(frameId); },
     dispose: () => {

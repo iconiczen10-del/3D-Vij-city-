@@ -6,7 +6,10 @@ import type { SupplyChain } from './supplyChain';
 import { SUPPLY_CONSTANTS } from './supplyTypes';
 
 export interface SupplyVisuals {
-  update(activeBuildingId: string | null, npcs: NpcAgent[], supply: SupplyChain): void;
+  update(
+    activeBuildingId: string | null, npcs: NpcAgent[], supply: SupplyChain,
+    camX?: number, camZ?: number, isSphereVisible?: (x: number, y: number, z: number, r: number) => boolean,
+  ): void;
   dispose(): void;
 }
 
@@ -98,9 +101,15 @@ export function createSupplyVisuals(scene: THREE.Scene, anchors: SupplyAnchors):
   }
 
   return {
-    update: (activeBuildingId, npcs, supply) => {
-      const rawShown = Math.min(gateCrates.length, Math.ceil(supply.getRawStock() / 8));
-      for (let i = 0; i < gateCrates.length; i++) gateCrates[i].visible = i < rawShown;
+    update: (activeBuildingId, npcs, supply, camX, camZ, isSphereVisible) => {
+      const gateInView = !isSphereVisible || isSphereVisible(anchors.gatePos.x, anchors.gatePos.y + 0.5, anchors.gatePos.z, 2.2);
+      const gateNear = camX === undefined || camZ === undefined
+        || (anchors.gatePos.x - camX) ** 2 + (anchors.gatePos.z - camZ) ** 2 <= 125 * 125;
+      gateGroup.visible = gateInView && gateNear;
+      if (gateGroup.visible) {
+        const rawShown = Math.min(gateCrates.length, Math.ceil(supply.getRawStock() / 8));
+        for (let i = 0; i < gateCrates.length; i++) gateCrates[i].visible = i < rawShown;
+      }
 
       const inInd = activeBuildingId === anchors.industriesId;
       benchGroup.visible = inInd;

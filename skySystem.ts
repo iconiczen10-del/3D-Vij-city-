@@ -12,11 +12,19 @@ export interface SkyWeatherInput {
 
 export interface SkySystem {
   sunLight: THREE.DirectionalLight;
+  rimLight: THREE.DirectionalLight;
   hemiLight: THREE.HemisphereLight;
   moonLight: THREE.DirectionalLight;
   nightFactor: number;
   phase: string;
-  update(timeOfDay01: number, solar?: SolarInfo, moon?: MoonInfo, weather?: SkyWeatherInput): boolean;
+  update(
+    timeOfDay01: number,
+    solar?: SolarInfo,
+    moon?: MoonInfo,
+    weather?: SkyWeatherInput,
+    focusX?: number,
+    focusZ?: number,
+  ): boolean;
   setShadowQuality(enabled: boolean, size: number): void;
   dispose(): void;
 }
@@ -98,15 +106,21 @@ export function createSkySystem(scene: THREE.Scene, _allowShadows: boolean): Sky
   scene.fog = fog;
   scene.background = new THREE.Color('#c8dff2');
 
-  const sunLight = new THREE.DirectionalLight('#fff2da', 2.4);
+  const sunLight = new THREE.DirectionalLight('#fff2da', 2.45);
   sunLight.castShadow = false;
   sunLight.shadow.mapSize.set(1024, 1024);
-  const d = 92;
+  const d = 72;
   sunLight.shadow.camera.left = -d; sunLight.shadow.camera.right = d;
   sunLight.shadow.camera.top = d; sunLight.shadow.camera.bottom = -d;
-  sunLight.shadow.camera.near = 10; sunLight.shadow.camera.far = 280;
-  sunLight.shadow.bias = -0.0005; sunLight.shadow.normalBias = 0.04;
+  sunLight.shadow.camera.near = 10; sunLight.shadow.camera.far = 260;
+  sunLight.shadow.bias = -0.00045; sunLight.shadow.normalBias = 0.045;
   scene.add(sunLight);
+  scene.add(sunLight.target);
+
+  // Cool non-shadow-casting rim/back fill light so shaded facades show clear architectural form
+  const rimLight = new THREE.DirectionalLight('#9dc2ea', 0.42);
+  rimLight.castShadow = false;
+  scene.add(rimLight);
 
   const moonLight = new THREE.DirectionalLight('#8ca6cc', 0.55);
   scene.add(moonLight);
@@ -125,14 +139,19 @@ export function createSkySystem(scene: THREE.Scene, _allowShadows: boolean): Sky
   const _topTmp = new THREE.Color(); const _horTmp = new THREE.Color(); const _hemiTmp = new THREE.Color();
 
   let lastShadowTime = -1;
+  let lastFocusX = 1e9;
+  let lastFocusZ = 1e9;
+  let lastOvercast = -1;
 
   const sys: SkySystem = {
-    sunLight, hemiLight, moonLight, nightFactor: 0, phase: 'Morning',
+    sunLight, rimLight, hemiLight, moonLight, nightFactor: 0, phase: 'Morning',
     update(
       timeOfDay01: number,
       solar: SolarInfo = DEFAULT_SOLAR,
       moon: MoonInfo = DEFAULT_MOON,
       weather: SkyWeatherInput = DEFAULT_WEATHER,
+      focusX = 0,
+      focusZ = 0,
     ): boolean {
       const wrapped = ((timeOfDay01 % 1) + 1) % 1;
       const hour = wrapped * 24;
@@ -181,10 +200,23 @@ export function createSkySystem(scene: THREE.Scene, _allowShadows: boolean): Sky
       fog.density = 0.0036 + weather.fogDensity * 0.02 + weather.rainIntensity * 0.0065;
       (scene.background as THREE.Color).copy(uniforms.uHorizonColor.value);
 
+      const snapX = Math.round(focusX / 4) * 4;
+      const snapZ = Math.round(focusZ / 4) * 4;
       const sunDim = 1 - Math.min(0.72, weather.cloudCover * 0.45 + weather.rainIntensity * 0.45);
-      sunLight.position.copy(uniforms.uSunDir.value).multiplyScalar(140);
+      sunLight.target.position.set(snapX, 0, snapZ);
+      sunLight.position.set(
+        snapX + uniforms.uSunDir.value.x * 130,
+        uniforms.uSunDir.value.y * 130,
+        snapZ + uniforms.uSunDir.value.z * 130,
+      );
       sunLight.intensity = Math.max(0, sy > -0.08 ? day * 2.55 * sunDim : 0) + weather.lightningFlash * 2.8;
       sunLight.color.copy(cSunLow).lerp(cSunDay, THREE.MathUtils.smoothstep(sy, 0.02, 0.35));
+      rimLight.position.set(
+        -uniforms.uSunDir.value.x * 90,
+        Math.max(24, uniforms.uSunDir.value.y * 55 + 22),
+        -uniforms.uSunDir.value.z * 90,
+      );
+      rimLight.intensity = day * (0.36 + overcast * 0.12) + twilight * 0.22 + night * 0.12;
 
       // Moon phase directly scales night brightness! (0.28 New Moon .. 1.05 Full Moon)
       const moonBright = 0.25 + moon.illumination * 0.8;
@@ -207,8 +239,14 @@ export function createSkySystem(scene: THREE.Scene, _allowShadows: boolean): Sky
           : hour < solar.sunsetHour + 1.1 ? 'Dusk'
           : 'Night';
 
-      if (lastShadowTime < 0 || Math.abs(wrapped - lastShadowTime) >= 0.0025 || Math.abs(wrapped - lastShadowTime) > 0.5) {
+      const timeDirty = lastShadowTime < 0 || Math.abs(wrapped - lastShadowTime) >= 0.0025 || Math.abs(wrapped - lastShadowTime) > 0.5;
+      const focusDirty = snapX !== lastFocusX || snapZ !== lastFocusZ;
+      const weatherDirty = Math.abs(overcast - lastOvercast) >= 0.12;
+      if (timeDirty || focusDirty || weatherDirty) {
         lastShadowTime = wrapped;
+        lastFocusX = snapX;
+        lastFocusZ = snapZ;
+        lastOvercast = overcast;
         return true;
       }
       return false;

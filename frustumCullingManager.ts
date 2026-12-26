@@ -1,17 +1,18 @@
-// frustumCullingManager.ts — Custom 6-plane frustum culling with spatial bucketing and zero-GC updates
+// frustumCullingManager.ts — Custom 6-plane frustum culling using SpatialGrid2D and zero-GC updates
 import * as THREE from 'three';
+import { SpatialGrid2D } from './spatialGrid';
 
 export interface CullableEntry {
   id: string; object: THREE.Object3D;
   kind: 'building' | 'prop' | 'vegetation' | 'vehicle' | 'pedestrian' | 'structure';
   box: THREE.Box3; sphere: THREE.Sphere;
   isDynamic: boolean; alwaysVisible?: boolean; canOcclude?: boolean; occluderId?: string;
-  inFrustum: boolean; occluded: boolean; occludedFrames: number;
+  inFrustum: boolean; occluded: boolean; occludedFrames: number; lastVisitedFrame: number;
 }
 
-const CELL_SIZE = 32;
 const _frustum = new THREE.Frustum();
 const _projScreen = new THREE.Matrix4();
+const _invProjScreen = new THREE.Matrix4();
 const _camPos = new THREE.Vector3();
 const _camQuat = new THREE.Quaternion();
 const _lastPos = new THREE.Vector3(1e9, 1e9, 1e9);
@@ -19,10 +20,18 @@ const _lastQuat = new THREE.Quaternion(1e9, 0, 0, 0);
 
 export class FrustumCullingManager {
   public readonly entries: CullableEntry[] = [];
-  private readonly grid = new Map<number, CullableEntry[]>();
+  private readonly dynamicEntries: CullableEntry[] = [];
+  private readonly alwaysEntries: CullableEntry[] = [];
+  private readonly grid = new SpatialGrid2D<CullableEntry>();
+  private queryFrame = 1;
   private lastAspect = -1;
   private lastFar = -1;
   private forceDirty = true;
+  public gridCellsQueried = 0;
+
+  public get gridCellsTotal(): number {
+    return this.grid.cellCount;
+  }
 
   public register(
     id: string, object: THREE.Object3D, kind: CullableEntry['kind'], box: THREE.Box3,
@@ -34,10 +43,12 @@ export class FrustumCullingManager {
     const entry: CullableEntry = {
       id, object, kind, box: padded, sphere,
       isDynamic: options?.isDynamic ?? false, alwaysVisible: options?.alwaysVisible ?? false,
-      occluderId: options?.occluderId, inFrustum: true, occluded: false, occludedFrames: 0,
+      occluderId: options?.occluderId, inFrustum: true, occluded: false, occludedFrames: 0, lastVisitedFrame: 0,
     };
     this.entries.push(entry);
-    this.insertIntoGrid(entry);
+    if (entry.alwaysVisible) this.alwaysEntries.push(entry);
+    else if (entry.isDynamic) this.dynamicEntries.push(entry);
+    else this.grid.insert(entry);
     this.forceDirty = true;
     return entry;
   }
@@ -61,27 +72,10 @@ export class FrustumCullingManager {
     this.forceDirty = true;
   }
 
-  private cellKey(cx: number, cz: number): number {
-    return ((cx + 512) << 11) ^ (cz + 512);
+  public markDirty(): void {
+    this.forceDirty = true;
   }
 
-  private insertIntoGrid(entry: CullableEntry): void {
-    if (entry.isDynamic) return;
-    const x0 = Math.floor(entry.box.min.x / CELL_SIZE);
-    const x1 = Math.floor(entry.box.max.x / CELL_SIZE);
-    const z0 = Math.floor(entry.box.min.z / CELL_SIZE);
-    const z1 = Math.floor(entry.box.max.z / CELL_SIZE);
-    for (let cx = x0; cx <= x1; cx++) {
-      for (let cz = z0; cz <= z1; cz++) {
-        const k = this.cellKey(cx, cz);
-        let bucket = this.grid.get(k);
-        if (!bucket) { bucket = []; this.grid.set(k, bucket); }
-        bucket.push(entry);
-      }
-    }
-  }
-
-  /** Returns true if frustum visibility states were recomputed this frame. */
   public update(camera: THREE.PerspectiveCamera, activeBuildingId: string): { changed: boolean; culledCount: number } {
     _camPos.copy(camera.position);
     _camQuat.copy(camera.quaternion);
@@ -103,32 +97,39 @@ export class FrustumCullingManager {
     _lastQuat.copy(_camQuat);
     this.lastAspect = camera.aspect;
     this.lastFar = camera.far;
-
     camera.updateMatrixWorld(false);
     _projScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     _frustum.setFromProjectionMatrix(_projScreen);
+    _invProjScreen.copy(_projScreen).invert();
+
+    for (let i = 0; i < this.entries.length; i++) this.entries[i].inFrustum = false;
+    const frameId = ++this.queryFrame;
+    this.gridCellsQueried = this.grid.queryFrustum(_camPos, _invProjScreen, frameId, (e) => {
+      if (e.occluderId && e.occluderId === activeBuildingId) e.inFrustum = true;
+      else e.inFrustum = _frustum.intersectsSphere(e.sphere) && _frustum.intersectsBox(e.box);
+    });
+
+    for (let i = 0; i < this.alwaysEntries.length; i++) this.alwaysEntries[i].inFrustum = true;
+    for (let i = 0; i < this.dynamicEntries.length; i++) {
+      const e = this.dynamicEntries[i];
+      e.box.setFromObject(e.object).expandByScalar(0.4);
+      e.box.getBoundingSphere(e.sphere);
+      e.inFrustum = (e.occluderId && e.occluderId === activeBuildingId)
+        ? true
+        : _frustum.intersectsSphere(e.sphere) && _frustum.intersectsBox(e.box);
+    }
 
     let culledCount = 0;
-    for (let i = 0; i < this.entries.length; i++) {
-      const e = this.entries[i];
-      if (e.isDynamic) {
-        e.box.setFromObject(e.object).expandByScalar(0.4);
-        e.box.getBoundingSphere(e.sphere);
-      }
-      if (e.alwaysVisible || (e.occluderId && e.occluderId === activeBuildingId)) {
-        e.inFrustum = true;
-        continue;
-      }
-      const inView = _frustum.intersectsSphere(e.sphere) && _frustum.intersectsBox(e.box);
-      e.inFrustum = inView;
-      if (!inView) culledCount++;
-    }
+    for (let i = 0; i < this.entries.length; i++) if (!this.entries[i].inFrustum) culledCount++;
     return { changed: true, culledCount };
   }
 
   public clear(): void {
     this.entries.length = 0;
+    this.dynamicEntries.length = 0;
+    this.alwaysEntries.length = 0;
     this.grid.clear();
+    this.gridCellsQueried = 0;
     this.forceDirty = true;
     this.lastAspect = -1;
     this.lastFar = -1;

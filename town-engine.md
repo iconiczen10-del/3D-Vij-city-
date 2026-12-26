@@ -1,9 +1,9 @@
 # Town Engine
 
-- **Current Version:** `0.1.8`
+- **Current Version:** `0.6.0`
 - **Primary Module:** `engine.ts` (supported by `engineRender.ts`, `engineHud.ts`, `version.ts`)
 - **Status:** Active
-- **Last Updated:** 2026-12-24
+- **Last Updated:** 2026-12-25
 
 > **Maintenance Rule:** Whenever the Town Engine changes, add a new version entry at the top of **Version History & Changelog** below (never delete old entries) and update the technical sections in the same turn as `changelog.md`.
 
@@ -11,7 +11,7 @@
 
 The **Town Engine** is the central lifecycle orchestrator for Vij Town. It creates and owns the Three.js `Scene`, `PerspectiveCamera`, `WebGLRenderer`, environment map, world assembly, day/night clock, simulation loop, tap routing, quality scaling, seed regeneration, and clean disposal.
 
-It coordinates the other 3 engines (**Render Engine v1.0**, **NPC Engine 1.0**, **Breakable Engine v1.0**) and all supporting systems into a single deterministic frame loop running fully locally in the browser.
+It coordinates the other 3 engines (**Render Engine v2.0**, **NPC Engine 1.0**, **Breakable Engine v1.0**) and all supporting systems into a single deterministic frame loop running fully locally in the browser.
 
 ## File Map
 
@@ -26,7 +26,7 @@ It coordinates the other 3 engines (**Render Engine v1.0**, **NPC Engine 1.0**, 
 
 - **State getters:** `plan`, `player`, `interior`, `renderEngine`, `npcSim`, `npcRenderer`, `breakable`, `quality`, `timeSeconds`, `speed`, `paused`, `orientationPaused`
 - **Runtime controls:** `setQuality(q)`, `setSpeed(s)`, `setPaused(p)`, `setOrientationPaused(p)`, `setTool(t)`
-- **Interaction:** `tapAt(ndcX, ndcY)` (routes to `breakable.attackAt` when Hammer/Force tool is active; otherwise checks interior doors/switches → citizens → furniture captions), `clearSelectedNpc()`
+- **Interaction & Map Data:** `tapAt(ndcX, ndcY)` (routes to `breakable.attackAt` when Hammer/Force tool is active; otherwise checks interior doors/switches → citizens → furniture captions), `clearSelectedNpc()`, `getVehicles()`, `getBusStops()`
 - **Time & World:** `regenerate(seed)`, `advanceTime(seconds)`, `renderNow()`, `screenshot()`, `getHud()`, `dispose()`
 
 ## Frame Loop Order (`tick()`)
@@ -69,6 +69,12 @@ It coordinates the other 3 engines (**Render Engine v1.0**, **NPC Engine 1.0**, 
 - SoftGL environments automatically disable shadows and clamp pixel ratio to `1.0`.
 
 ## Version History & Changelog
+
+### 0.6.0 — 2026-12-25
+- Exposed `getVehicles(): VehicleMapSnapshot[]` and `getBusStops(): BusStop[]` on `TownEngine` so the clickable full-screen Town Map and light corner minimap track live vehicles and bus stops directly from the simulation.
+
+### 0.5.0 — 2026-12-25
+- Integrated **Render Engine v2.0**: crisp fixed native DPR (`low: 1.0`, `medium: 1.5`, `high: 2.0`, no adaptive resolution scaling), live `fpsCap` (`30 | 60`) pacing toggle (`engineRender.ts`), `PCFSoftShadowMap`, `16×` anisotropy cap, dirty-checked directional sun shadows (`1024 px` medium / `2048 px` high) with building exterior `castShadow` flags, `renderEngine.beginFrame()`, centralized `lod.classify()` for building secondary details, and `reportActors()` telemetry.
 
 ### 0.1.8 — 2026-12-24
 - Wired `npcSim.stepPhysics(player, dt)` directly into the per-frame `tick()` loop after `npcSim.step(...)` for solid player-citizen and citizen-citizen physics.

@@ -1,4 +1,4 @@
-<!-- hh3_architecture.md — Development architecture specification and flat-root module map for Vij Town (v0.4.0) -->
+<!-- hh3_architecture.md — Development architecture specification and flat-root module map for Vij Town (v0.6.0) -->
 # HH3 ARCHITECTURE — Version 1.0
 
 Internal development documentation only. Do not expose HH3 terminology, rules, or methodology details in end-user UI, help screens, about pages, logs, or error messages.
@@ -6,7 +6,7 @@ Internal development documentation only. Do not expose HH3 terminology, rules, o
 ## Philosophy
 Build software that is **fast, modern, powerful, local, clean, and real** — freedom with discipline.
 
-- **One hard limit**: 150 lines or fewer per source file (`index.html` and `changelog.md` exempt).
+- **One hard limit**: 150 lines or fewer per source file (`index.html` and all `.md` files exempt).
 - **Everything else**: Use whichever local technology delivers the best performance, reliability, and quality for the workload.
 
 ## Core Rules
@@ -37,12 +37,12 @@ The application must run without external network access.
 - **Performance-aware design**: Minimize draw calls, DOM churn, allocations, timers, GC pressure, and redundant calculations.
 
 ### 5. Documentation & Versioning Rules
-- **Additive `changelog.md`**: Always prepend new version entries at the top with version number, date, and changes. Never delete, merge, or rewrite old entries (`changelog.md` is exempt from the 150-line cap).
-- **Global version sync**: Keep the version synced across `version.ts`, `package.json`, `metadata.json`, `index.html`, `AI-PLAY.md`, and `changelog.md`.
+- **Additive `changelog.md` & per-engine/system docs**: Every `.md` file is exempt from the 150-line cap. On every release or subsystem change, prepend a new version entry at the top of `changelog.md` AND update each affected engine/system `.md` doc (both technical details and its additive **Version History & Changelog** section). Never delete, merge, or rewrite old entries.
+- **Global version sync**: Keep the version synced across `version.ts`, `package.json`, `metadata.json`, `index.html`, `AI-PLAY.md`, `DOCS.md`, and affected engine/system `.md` files.
 
 ---
 
-## Vij Town Project Architecture (`v0.4.0`)
+## Vij Town Project Architecture (`v0.6.0`)
 
 ### Entry, UI & Viewport
 - `index.html` — HTML entry point, viewport meta, safe-area config (exempt from 150-line cap).
@@ -51,15 +51,17 @@ The application must run without external network access.
 - `App.tsx` — Canvas host, fullscreen landscape start, pointer look/tap raycast, HUD layout.
 - `StartOverlay.tsx` — "Tap to play" fullscreen landscape entry, rotate warning, fullscreen restore button.
 - `useViewportState.ts` — Portrait orientation and fullscreen change tracking.
-- `HudTopBar.tsx` — Time/speed/pause bar, FPS counter, Settings popover, Render stats toggle.
+- `HudTopBar.tsx` — Time/speed/pause bar, FPS counter, Settings popover (`quality`, `30/60 FPS`, `Sun shadows`), Render stats toggle.
 - `HudOverlays.tsx` — Contextual door/light action buttons, nameplate caption, WebGL context-lost notice.
 - `NpcInspector.tsx` — Compact citizen profile card shown when tapping any citizen.
-- `RenderDebugOverlay.tsx` — Optional Render Engine v1.0 telemetry overlay (off by default; `?renderDebug` or `F3`).
+- `RenderDebugOverlay.tsx` — Optional Render Engine v2.0 telemetry overlay (off by default; `?renderDebug` or `F3`).
 - `Joystick.tsx` — Multi-touch virtual movement joystick.
-- `minimap.ts` — 2D Canvas live town minimap renderer with outdoor citizen dots.
+- `minimap.ts` — Light-theme 2D Canvas live corner minimap matching the full map palette.
+- `hudPrefs.ts`, `HudSettingsSection.tsx` — Persistent HUD visibility, transparency (`0–80%`), and size controls.
+- `mapCatalog.ts`, `mapLandmarks.ts`, `mapCamera.ts`, `mapLabelHelper.ts`, `mapActors.ts`, `mapMarkers.ts`, `mapRenderer.ts`, `useMapInteractions.ts`, `MapInfoExtra.tsx`, `MapInfoSections.tsx`, `MapInfoCard.tsx`, `TownMapModal.tsx` — Interactive full-screen light town map, live actor overlays, and info cards.
 
 ### Core Config, State & Town Generation
-- `version.ts` — Single source of truth (`APP_NAME`, `APP_VERSION = '0.4.0'`, `DAY_DURATION_SECONDS`, `DEFAULT_SEED`).
+- `version.ts` — Single source of truth (`APP_NAME`, `APP_VERSION = '0.6.0'`, `DAY_DURATION_SECONDS`, `DEFAULT_SEED`).
 - `types.ts` — Shared TypeScript interfaces for town layout, buildings, colliders, and HUD snapshots.
 - `rng.ts` — Seeded deterministic PRNG.
 - `townConfig.ts` — Road grid, square, park, and yard layout constants.
@@ -87,9 +89,9 @@ The application must run without external network access.
 
 ### NPC Engine 1.0 (Decoupled Citizen Simulation & Rendering)
 - `npcTypes.ts`, `npcRoles.ts`, `npcRoster.ts` — Contracts, role/palette tables, and deterministic generator for 50 persistent citizens (original 30 preserved + 20 expansion/VMC citizens), households, and initial relationships.
-- `npcBrain.ts`, `npcSocial.ts`, `npcPanic.ts` — Utility AI decision brain, need progression, proximity chats, panic fleeing, and collapse eviction.
-- `npcNavigation.ts`, `npcSimulation.ts` — Pathfinder-backed travel, building entry/exit, staggered AI ticks, and simulation metrics.
-- `npcModel.ts`, `npcRenderer.ts` — Shared-geometry articulated 3D citizen rigs, animation LOD, frustum/interior culling bridge, and tap raycasting.
+- `npcBrain.ts`, `npcSocial.ts`, `npcPanic.ts`, `npcStreetLife.ts` — Utility AI decision brain, need progression, proximity chats, panic fleeing, collapse eviction, and outdoor street life (bench sitters, chatting pairs, park walkers, joggers).
+- `npcIndoorPath.ts`, `npcNavigation.ts`, `npcNavMove.ts`, `npcPhysics.ts`, `npcMetrics.ts`, `npcSimulation.ts` — Unique slot claiming, multi-floor stair routing, continuous 3D movement, bidirectional solid physics, live metrics, and staggered AI ticks.
+- `npcPoses.ts`, `npcModel.ts`, `npcRenderer.ts` — Expressive distance-LOD articulated poses, shared-geometry 3D citizen rigs, frustum/interior culling bridge, and tap raycasting.
 - `vmcTypes.ts`, `vmcEconomyRecords.ts`, `vmcEconomy.ts`, `vmcSimulation.ts`, `VmcPanel.tsx` — Independent Vij Municipal Corporation treasury (`vmc_treasury` via `vij_bank`), property taxes, permits, payroll, maintenance/waste field rounds, citizen service visits, and top-bar VMC popover.
 - `supplyTypes.ts`, `supplyAnchors.ts`, `supplyWorkers.ts`, `supplySteps.ts`, `supplyChain.ts` — Data-driven Food Pack supply chain linking Vij Industries and Vij Mart with shift/need/rain/panic/collapse guardrails, 4-hour raw supplier orders, exact conservation checks, and insolvency chaos.
 - `supplyVisuals.ts`, `SupplyPanel.tsx` — 3D gate/workbench/dock/carried crates, dynamic Mart shelf fill, and compact top-bar Supply popover.
@@ -103,15 +105,16 @@ The application must run without external network access.
 - `breakableProps.ts`, `breakableActions.ts`, `breakableEngine.ts` — Outdoor instanced prop/landmark hiding, furniture/door/light breaking, GJ Electricity blackout, and central impact resolver.
 - `ToolBar.tsx`, `headlessBreakable.ts` — Compact 3-button God-mode switcher (`Hand · Hammer · Force`) and headless destruction test hooks.
 
-### 3D Rendering, Procedural Textures & Render Engine v1.0
-- `engineRender.ts`, `engineHud.ts`, `engine.ts` — WebGL setup, HUD snapshot builder, Render Engine v1.0 & NPE 1.0 loop.
-- `renderEngine.ts` — Render Engine v1.0 central controller coordinating culling, instancing, interiors, and stats.
-- `frustumCullingManager.ts` — Custom 6-plane frustum culling with spatial grid bucketing and zero-GC updates.
-- `occlusionCullingManager.ts` — Conservative angular-wedge occlusion culling with height projection and hysteresis.
+### 3D Rendering, Procedural Textures & Render Engine v2.0
+- `engineRender.ts`, `engineHud.ts`, `engine.ts` — WebGL setup (fixed native DPR, `30/60 FPS` pacing, `16×` anisotropy), HUD snapshot builder, Render Engine v2.0 & NPE 1.0 loop.
+- `renderEngine.ts` — Render Engine v2.0 central controller coordinating spatial-grid frustum culling, occlusion, LOD, instancing, interiors, and stats.
+- `lodManager.ts` — Centralized distance LOD (`L0`/`L1`/`L2`) classifier and shared frustum sphere visibility helper.
+- `frustumCullingManager.ts`, `spatialGrid.ts` — 2D 32 m spatial-grid 6-plane frustum culling with zero-GC integer frame-stamp deduplication.
+- `occlusionCullingManager.ts` — Conservative angular-wedge occlusion culling with live `active` collapse invalidation and hysteresis.
 - `instancedRenderingManager.ts` — `THREE.InstancedMesh` batching, per-instance transforms, and visibility toggles.
-- `renderStats.ts` — Zero-allocation frame, draw-call, triangle, instancing, and culling CPU metrics.
+- `renderStats.ts` — Zero-allocation frame, grid-cell, occluder, actor, LOD, draw-call, triangle, instancing, and culling CPU metrics.
 - `geoMerge.ts` — BufferGeometry normalization, transforms, and merging helper.
-- `skySystem.ts` — GLSL day/night sky dome, sun/moon arc, stars, horizon fog, shadow-dirty detection.
+- `skySystem.ts` — GLSL day/night sky dome, sun/moon arc, cool rim fill light, stars, horizon fog, player-following `4 m`-snapped shadow frustum & dirty detection.
 - `texGround.ts`, `texSurfaces.ts`, `texDetails.ts`, `texSign.ts` — Procedural Canvas textures and building fascia signs.
 - `materialLib.ts` — Shared PBR material cache and night emissive updates.
 - `buildGround.ts` — Terrain, hills, merged roads, markings, crosswalks, walkways, square, pond, yard pad.
@@ -127,3 +130,8 @@ The application must run without external network access.
 - `AI-PLAY.md` — Automated tester guide.
 - `vite.config.ts` — Vite build config with `base: '/3D-Vij-city-/'` for GitHub Pages.
 - `.github/workflows/deploy.yml` — Automated GitHub Pages build and deploy on push to `main`.
+
+### Engine & System Documentation (All `.md` files exempt from 150-line cap)
+- `DOCS.md` — Master index linking all 4 engine docs, 10 system docs, `changelog.md`, and `AI-PLAY.md`.
+- Engines: `town-engine.md`, `render-engine.md`, `npc-engine.md`, `breakable-engine.md`.
+- Systems: `world-generation-system.md`, `building-interior-system.md`, `furniture-system.md`, `interior-runtime-system.md`, `sky-lighting-system.md`, `material-texture-system.md`, `collision-navigation-system.md`, `player-controller-system.md`, `ui-hud-viewport-system.md`, `headless-verification-system.md`.

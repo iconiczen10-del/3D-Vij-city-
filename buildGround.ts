@@ -8,7 +8,7 @@ export function buildGround(plan: TownPlan, mats: MaterialLib, parent: THREE.Obj
   const group = new THREE.Group();
   const add = (m: THREE.Mesh | null, shadow = false) => {
     if (!m) return null;
-    m.receiveShadow = false;
+    m.receiveShadow = true;
     m.castShadow = shadow && false;
     group.add(m);
     return m;

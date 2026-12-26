@@ -1,9 +1,9 @@
 # Headless Automation & Verification System
 
-- **Current Version:** `0.1.8`
+- **Current Version:** `0.5.0`
 - **Primary Modules:** `headlessApi.ts`, `headlessChecks.ts`, `buildingGeometryCheck.ts`
 - **Status:** Active
-- **Last Updated:** 2026-12-24
+- **Last Updated:** 2026-12-25
 
 > **Maintenance Rule:** Whenever the Headless Automation & Verification System changes, add a new version entry at the top of **Version History & Changelog** below (never delete old entries) and update the technical sections in the same turn as `changelog.md`.
 
@@ -35,6 +35,9 @@ User-oriented usage examples live in `AI-PLAY.md`.
 *\*Note: `pushNpc` and `geometryCheck` are attached at runtime via `...brk` spread in `headlessApi.ts`; adding their signatures to `declare global { interface Window { game?: ... } }` keeps TypeScript consumers aligned.*
 
 ## Version History & Changelog
+
+### 0.5.0 — 2026-12-25
+- Exposed `setQuality(q)`, `setFpsCap(30 | 60)`, and `setShadows(enabled)` on `window.game`, expanded `renderStats()` with **Render Engine v2.0** telemetry, added `culledNpcs` to `npcStats()`, and added TypeScript declarations for `pushNpc` and `geometryCheck`.
 
 ### 0.1.8 — 2026-12-24
 - Added `buildingGeometryCheck.ts` verifying all 22 buildings (`zFightingIssues`, `floorHeightIssues`, `stairCutoutIssues`, `ceilingSealIssues`).

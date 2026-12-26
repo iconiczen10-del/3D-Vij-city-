@@ -1,4 +1,4 @@
-# AI-PLAY.md — Vij Town (v0.4.0)
+# AI-PLAY.md — Vij Town (v0.6.0)
 
 Guide for automated testers and AI agents exploring **Vij Town** in headless mode.
 
@@ -17,7 +17,7 @@ Headless mode automatically bypasses the "Tap to play" fullscreen start screen s
 
 ### `window.game.observe()`
 Returns plain JSON describing the current state:
-- `version`: `"0.4.0"`
+- `version`: `"0.6.0"`
 - `seed`: active town seed
 - `citizens`: `50` persistent citizens
 - `time`: `{ seconds, formatted, phase, day, speed, paused }`
@@ -57,8 +57,8 @@ Verifies:
 - Spawn and door approaches have zero stuck spots
 - Zero runtime errors captured since boot
 
-### `window.game.renderStats()`
-Returns live **Render Engine v1.0** telemetry (`totalObjects`, `visibleObjects`, `frustumCulled`, `occlusionCulled`, `interiorCulled`, `drawCalls`, `instancedMeshCount`, `instanceCount`, `triangles`, `fps`, `frameTimeMs`, `cullCpuMs`).
+### `window.game.renderStats()` / `setQuality(q)` / `setFpsCap(cap)` / `setShadows(enabled)`
+Returns live **Render Engine v2.0** telemetry (`engineName`, `totalObjects`, `visibleObjects`, `frustumCulled`, `occlusionCulled`, `interiorCulled`, `gridCellsTotal`, `gridCellsQueried`, `activeOccluders`, `vehiclesVisible`, `vehiclesCulled`, `npcsVisible`, `npcsCulled`, `lod0Count`, `lod1Count`, `lod2Count`, `fpsCap`, `shadowsEnabled`, `drawCalls`, `instancedMeshCount`, `instanceCount`, `triangles`, `fps`, `frameTimeMs`, `cullCpuMs`). Controls graphics quality (`"low" | "medium" | "high"`), FPS target (`30 | 60`), and dirty-checked directional sun shadows (`boolean`) without adaptive resolution scaling.
 
 ### `window.game.npcs()` / `window.game.npc(id)` / `window.game.npcStats()`
 Inspects the **50 persistent autonomous citizens** (`npcs()` returns summaries, `npc(id)` returns full snapshot with needs and top relationships, `npcStats()` returns live simulation and rendered counts).

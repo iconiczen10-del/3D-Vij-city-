@@ -2,6 +2,8 @@
 import React, { useState } from 'react';
 import { CalendarDays, Landmark, Package, Pause, Play, RotateCw, Settings2, Volume2, VolumeX } from 'lucide-react';
 import { CalendarPanel, WeatherGlyph, WeatherPanel } from './CalendarWeatherPanels';
+import { hudOpacityFromPrefs, hudScaleFromSize, type HudPrefs } from './hudPrefs';
+import { HudSettingsSection } from './HudSettingsSection';
 import { SupplyPanel } from './SupplyPanel';
 import { VmcPanel } from './VmcPanel';
 import type { AudioSettings } from './townAudio';
@@ -10,22 +12,29 @@ import { APP_NAME, APP_VERSION, SPEED_OPTIONS } from './version';
 import type { WeatherCondition } from './weatherSystem';
 
 interface HudTopBarProps {
-  hud: HudSnapshot; quality: QualityLevel; seed: number; renderDebug: boolean;
+  hud: HudSnapshot; quality: QualityLevel; fpsCap: 30 | 60; shadowsEnabled: boolean;
+  seed: number; renderDebug: boolean;
+  hudPrefs: HudPrefs;
+  onHudPrefsChange(partial: Partial<HudPrefs>): void;
   audioSettings: AudioSettings;
   onAudioChange(partial: Partial<AudioSettings>): void;
   onToggleDebug(): void; onSpeed(speed: number): void; onTogglePause(): void;
-  onQuality(q: QualityLevel): void; onRegenerate(seed: number): void;
+  onQuality(q: QualityLevel): void; onFpsCap(cap: 30 | 60): void; onShadows(enabled: boolean): void;
+  onRegenerate(seed: number): void;
   onForceWeather(c: WeatherCondition | null): void;
 }
 type PopoverMode = 'none' | 'calendar' | 'weather' | 'supply' | 'vmc' | 'audio' | 'settings';
 const QUALITIES: QualityLevel[] = ['low', 'medium', 'high'];
+const FPS_OPTIONS: Array<30 | 60> = [30, 60];
 
 export const HudTopBar: React.FC<HudTopBarProps> = ({
-  hud, quality, seed, renderDebug, audioSettings, onAudioChange,
-  onToggleDebug, onSpeed, onTogglePause, onQuality, onRegenerate, onForceWeather,
+  hud, quality, fpsCap, shadowsEnabled, seed, renderDebug, hudPrefs, onHudPrefsChange, audioSettings, onAudioChange,
+  onToggleDebug, onSpeed, onTogglePause, onQuality, onFpsCap, onShadows, onRegenerate, onForceWeather,
 }) => {
   const [popover, setPopover] = useState<PopoverMode>('none');
   const [seedInput, setSeedInput] = useState(String(seed));
+  const hudOpacity = hudOpacityFromPrefs(hudPrefs);
+  const hudScale = hudScaleFromSize(hudPrefs.size);
   const toggle = (m: PopoverMode) => {
     if (m === 'settings') setSeedInput(String(seed));
     setPopover((prev) => (prev === m ? 'none' : m));
@@ -41,7 +50,12 @@ export const HudTopBar: React.FC<HudTopBarProps> = ({
 
   return (
     <div className="pointer-events-auto relative flex flex-col items-end gap-1.5">
-      <div className="flex flex-wrap items-center justify-end gap-1 rounded-lg border border-white/15 bg-[#12181d]/86 px-2 py-1 text-xs text-[#f2eee4]">
+      <div className="flex items-start justify-end gap-1.5">
+        {hudPrefs.visible && (
+        <div
+          style={{ opacity: hudOpacity, transform: `scale(${hudScale})` }}
+          className="origin-top-right flex flex-wrap items-center justify-end gap-1 rounded-lg border border-white/15 bg-[#12181d]/86 px-2 py-1 text-xs text-[#f2eee4]"
+        >
         <button
           type="button"
           onClick={() => toggle('calendar')}
@@ -141,25 +155,29 @@ export const HudTopBar: React.FC<HudTopBarProps> = ({
         >
           {audioSettings.muted ? <VolumeX className="h-3 w-3 text-[#f08b78]" /> : <Volume2 className="h-3 w-3" />}
         </button>
+        </div>
+        )}
         <button
           type="button"
           onClick={() => toggle('settings')}
           aria-label="Open settings"
-          className={`flex h-6 w-6 items-center justify-center rounded border transition-colors ${
-            popover === 'settings' ? 'border-[#e6c478]/60 bg-[#e6c478]/25 text-[#e6c478]' : 'border-white/15 bg-white/10 hover:bg-white/20'
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border shadow-md transition-colors ${
+            popover === 'settings'
+              ? 'border-[#e6c478]/70 bg-[#252a2e] text-[#e6c478]'
+              : 'border-white/20 bg-[#12181d]/92 text-[#f2eee4] hover:bg-[#1f2830]'
           }`}
         >
-          <Settings2 className="h-3 w-3" />
+          <Settings2 className="h-4 w-4" />
         </button>
       </div>
 
-      {popover === 'calendar' && hud.date && <CalendarPanel date={hud.date} />}
-      {popover === 'weather' && hud.weather && (
+      {hudPrefs.visible && popover === 'calendar' && hud.date && <CalendarPanel date={hud.date} />}
+      {hudPrefs.visible && popover === 'weather' && hud.weather && (
         <WeatherPanel weather={hud.weather} onForceWeather={onForceWeather} />
       )}
-      {popover === 'supply' && hud.supply && <SupplyPanel supply={hud.supply} />}
-      {popover === 'vmc' && hud.vmc && <VmcPanel vmc={hud.vmc} />}
-      {popover === 'audio' && (
+      {hudPrefs.visible && popover === 'supply' && hud.supply && <SupplyPanel supply={hud.supply} />}
+      {hudPrefs.visible && popover === 'vmc' && hud.vmc && <VmcPanel vmc={hud.vmc} />}
+      {hudPrefs.visible && popover === 'audio' && (
         <div className="w-60 rounded-lg border border-white/15 bg-[#12181d]/94 p-3 text-xs text-[#f2eee4] shadow-xl">
           <div className="mb-2.5 flex items-center justify-between border-b border-white/10 pb-2">
             <span className="font-semibold">Sound</span>
@@ -206,6 +224,8 @@ export const HudTopBar: React.FC<HudTopBarProps> = ({
             <span className="font-mono text-[11px] text-white/60 tabular-nums">v{APP_VERSION}</span>
           </div>
 
+          <HudSettingsSection hudPrefs={hudPrefs} onChange={onHudPrefsChange} />
+
           <div className="mb-3">
             <div className="mb-1.5 text-[11px] text-white/70">Graphics quality</div>
             <div className="grid grid-cols-3 gap-1 rounded bg-black/30 p-0.5">
@@ -221,6 +241,43 @@ export const HudTopBar: React.FC<HudTopBarProps> = ({
                   {q}
                 </button>
               ))}
+            </div>
+          </div>
+
+          <div className="mb-3 grid grid-cols-2 gap-2">
+            <div>
+              <div className="mb-1 text-[11px] text-white/70">FPS target</div>
+              <div className="grid grid-cols-2 gap-0.5 rounded bg-black/30 p-0.5">
+                {FPS_OPTIONS.map((cap) => (
+                  <button
+                    key={cap}
+                    type="button"
+                    onClick={() => onFpsCap(cap)}
+                    className={`rounded py-1 text-[11px] font-medium tabular-nums transition-colors ${
+                      fpsCap === cap ? 'bg-[#e6c478] text-[#171b1f]' : 'text-white/75 hover:text-white'
+                    }`}
+                  >
+                    {cap}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <div className="mb-1 text-[11px] text-white/70">Sun shadows</div>
+              <button
+                type="button"
+                disabled={quality === 'low'}
+                onClick={() => onShadows(!shadowsEnabled)}
+                className={`flex h-[29px] w-full items-center justify-center rounded border text-[11px] font-medium transition-colors ${
+                  quality === 'low'
+                    ? 'cursor-not-allowed border-white/10 bg-black/20 text-white/35'
+                    : shadowsEnabled
+                      ? 'border-[#e6c478]/60 bg-[#e6c478]/20 text-[#e6c478]'
+                      : 'border-white/15 bg-black/25 text-white/75 hover:text-white'
+                }`}
+              >
+                {quality === 'low' ? 'Low tier' : shadowsEnabled ? 'ON' : 'OFF'}
+              </button>
             </div>
           </div>
 

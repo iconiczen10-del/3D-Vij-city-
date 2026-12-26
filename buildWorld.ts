@@ -1,4 +1,4 @@
-// buildWorld.ts — Assembles ground, 33 grouped cullable buildings, instanced shrubs/props, and registers Render Engine v1.0
+// buildWorld.ts — Assembles ground, 33 grouped cullable buildings, instanced shrubs/props, and registers Render Engine v2.0
 import * as THREE from 'three';
 import { buildBuildingDetails, type BuildingDetailHandle } from './buildBuildingDetails';
 import type { WeatheringMaterials } from './buildingWeathering';

@@ -114,9 +114,10 @@ export function createWeatherVisuals(scene: THREE.Scene, initialQuality: Quality
   const puddleGeo = new THREE.CircleGeometry(1, 14);
   puddleGeo.rotateX(-Math.PI / 2);
   const puddleMat = new THREE.MeshStandardMaterial({
-    color: '#314454',
-    roughness: 0.08,
-    metalness: 0.85,
+    color: '#2a3e50',
+    roughness: 0.04,
+    metalness: 0.92,
+    envMapIntensity: 1.35,
     transparent: true,
     opacity: 0,
     depthWrite: false,

@@ -4,7 +4,7 @@ import type { BuildingData } from './types';
 
 interface OccluderBox {
   id: string; minX: number; maxX: number; minZ: number; maxZ: number;
-  topY: number; cx: number; cz: number;
+  topY: number; cx: number; cz: number; active: boolean;
 }
 interface ActiveWedge {
   id: string; midA: number; relMinA: number; relMaxA: number;
@@ -27,6 +27,23 @@ export class OcclusionCullingManager {
   private readonly occluders: OccluderBox[] = [];
   private readonly activeWedges: ActiveWedge[] = [];
 
+  public get activeCount(): number {
+    let n = 0;
+    for (let i = 0; i < this.occluders.length; i++) if (this.occluders[i].active) n++;
+    return n;
+  }
+
+  public setOccluderActive(id: string, active: boolean): boolean {
+    for (let i = 0; i < this.occluders.length; i++) {
+      if (this.occluders[i].id === id) {
+        if (this.occluders[i].active === active) return false;
+        this.occluders[i].active = active;
+        return true;
+      }
+    }
+    return false;
+  }
+
   public registerBuildingOccluders(buildings: BuildingData[]): void {
     this.occluders.length = 0;
     for (let i = 0; i < buildings.length; i++) {
@@ -34,7 +51,7 @@ export class OcclusionCullingManager {
       const inset = Math.min(0.35, (b.maxX - b.minX) * 0.05, (b.maxZ - b.minZ) * 0.05);
       this.occluders.push({
         id: b.id, minX: b.minX + inset, maxX: b.maxX - inset, minZ: b.minZ + inset, maxZ: b.maxZ - inset,
-        topY: b.wallHeight, cx: b.x, cz: b.z,
+        topY: b.wallHeight, cx: b.x, cz: b.z, active: !b.collapsed,
       });
     }
   }
@@ -43,7 +60,7 @@ export class OcclusionCullingManager {
     this.activeWedges.length = 0;
     for (let i = 0; i < this.occluders.length; i++) {
       const o = this.occluders[i];
-      if (o.id === activeBuildingId) continue;
+      if (!o.active || o.id === activeBuildingId) continue;
       if (camX >= o.minX && camX <= o.maxX && camZ >= o.minZ && camZ <= o.maxZ) continue;
       const dx = o.cx - camX; const dz = o.cz - camZ;
       if (dx * dx + dz * dz > MAX_OCCLUDER_DIST_SQ) continue;

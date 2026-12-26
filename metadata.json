@@ -1,6 +1,6 @@
 {
   "name": "Vij Town",
-  "description": "Walkable 3D small town simulator (v0.4.0) with Vij Municipal Corporation (VMC), expanded East district (33 furnished buildings), 50 living citizens, Food Pack supply chain, Breakable Engine v1.0, 40-day seasonal calendar & weather, spatial soundscape, traffic, Render Engine v1.0, and mobile multi-touch controls.",
+  "description": "Walkable 3D small town simulator (v0.6.0) featuring an interactive light-theme Town Map (pan/zoom/info cards, live citizens & vehicles), HUD transparency/size/hide controls, Render Engine v2.0, Vij Municipal Corporation (VMC), expanded East district (33 furnished buildings), 50 living citizens, Food Pack supply chain, Breakable Engine v1.0, 40-day seasonal calendar & weather, spatial soundscape, traffic, and mobile multi-touch controls.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

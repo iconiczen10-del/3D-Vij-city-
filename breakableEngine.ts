@@ -64,6 +64,7 @@ export function createBreakableEngine(
     brokenCount++;
     const e = renderEngine.frustum.entries.find((fe) => fe.id === b.id);
     if (e) e.occluderId = undefined;
+    renderEngine.invalidateOccluder(b.id);
     if (b.id === 'gj_electricity') triggerBlackout(b.x, b.z, 'Power plant collapsed! Town blackout!');
     onBreakEvent({ x: b.x, z: b.z, radius: 28, severity: 1, reason: `${b.name} collapsed!`, evictedBuildingId: b.id });
     shakeAmp = Math.max(shakeAmp, 0.36);

@@ -1,4 +1,4 @@
-// engine.ts — Three.js town lifecycle, Render Engine v1.0, NPE 1.0, Breakable Engine v1.0, Calendar & Weather, 30 FPS cap
+// engine.ts — Three.js town lifecycle, Render Engine v2.0, NPE 1.0, Breakable Engine v1.0, Calendar & Weather, 30/60 FPS pacing
 import * as THREE from 'three';
 import { createBreakableEngine, type BreakableEngine } from './breakableEngine';
 import type { ToolMode } from './breakableTypes';
@@ -10,7 +10,7 @@ import { createRenderSetup } from './engineRender';
 import { findContainingBuilding } from './floorHeight';
 import { raycastFurniture } from './furnitureBuilder';
 import { createInteriorRuntime, type InteriorRuntime } from './interiorRuntime';
-import { buildLivedInWorld, type LivedInWorld } from './livedInWorld';
+import { buildLivedInWorld, type BusStop, type LivedInWorld } from './livedInWorld';
 import { createMaterialLib } from './materialLib';
 import { createNpcRenderer, type NpcRenderer } from './npcRenderer';
 import { createNpcSimulation, type NpcSimulation } from './npcSimulation';
@@ -23,7 +23,7 @@ import { createTownAudio, type AudioSettings } from './townAudio';
 import { isOnRoadOrSidewalk, SQUARE_BOUNDS } from './townConfig';
 import { generateTown } from './townLayout';
 import { createTownLife } from './townLife';
-import { createTrafficSystem, type TrafficSystem } from './trafficSystem';
+import { createTrafficSystem, type TrafficSystem, type VehicleMapSnapshot } from './trafficSystem';
 import type { HudSnapshot, QualityLevel, TownPlan } from './types';
 import { DAY_DURATION_SECONDS, START_TIME_SECONDS } from './version';
 import { createWeatherSystem, type WeatherCondition, type WeatherSystem } from './weatherSystem';
@@ -33,14 +33,18 @@ export interface TownEngine {
   plan: TownPlan; player: PlayerState; interior: InteriorRuntime; renderEngine: RenderEngine;
   npcSim: NpcSimulation; npcRenderer: NpcRenderer; breakable: BreakableEngine;
   weather: WeatherSystem;
-  quality: QualityLevel; timeSeconds: number; speed: number; paused: boolean; orientationPaused: boolean;
+  quality: QualityLevel; fpsCap: 30 | 60; shadowsEnabled: boolean;
+  timeSeconds: number; speed: number; paused: boolean; orientationPaused: boolean;
   getDate(): CalendarSnapshot;
-  setQuality(q: QualityLevel): void; setSpeed(s: number): void; setPaused(p: boolean): void;
+  setQuality(q: QualityLevel): void; setFpsCap(cap: 30 | 60): void; setShadows(enabled: boolean): void;
+  setSpeed(s: number): void; setPaused(p: boolean): void;
   setOrientationPaused(p: boolean): void; setTool(t: ToolMode): void;
   forceWeather(c: WeatherCondition | null): void;
   unlockAudio(): void;
   getAudioSettings(): AudioSettings;
   setAudioSettings(partial: Partial<AudioSettings>): void;
+  getVehicles(): VehicleMapSnapshot[];
+  getBusStops(): BusStop[];
   tapAt(ndcX: number, ndcY: number): string | null;
   clearSelectedNpc(): void; regenerate(seed: number): void;
   advanceTime(seconds: number): void; skipDays(days: number): void;
@@ -50,13 +54,17 @@ export interface TownEngine {
 export function createTownEngine(
   mount: HTMLElement, initialSeed: number, initialQuality: QualityLevel, onContextLost: (lost: boolean) => void,
 ): TownEngine {
-  const rs = createRenderSetup(mount, onContextLost);
+  const isTouchNarrow = ('ontouchstart' in window || navigator.maxTouchPoints > 0) && Math.min(window.innerWidth, window.innerHeight) < 600;
+  let fpsCap: 30 | 60 = isTouchNarrow ? 30 : 60;
+  const rs = createRenderSetup(mount, onContextLost, fpsCap);
   const { renderer, isSoftGl } = rs;
+  let shadowsEnabled = !isSoftGl && initialQuality !== 'low';
+  let shadowDirty = true;
   const scene = new THREE.Scene(); scene.environment = rs.envTex;
   const camera = new THREE.PerspectiveCamera(64, Math.max(1, mount.clientWidth) / Math.max(1, mount.clientHeight), 0.12, 320);
   camera.rotation.order = 'YXZ';
   const mats = createMaterialLib(rs.aniso);
-  const sky = createSkySystem(scene, false);
+  const sky = createSkySystem(scene, shadowsEnabled);
   const renderEngine = new RenderEngine();
   const worldGroup = new THREE.Group(); scene.add(worldGroup);
   const weather = createWeatherSystem(initialSeed);
@@ -81,12 +89,35 @@ export function createTownEngine(
   let lastActiveBId = '';
   let lastStepX = player.x; let lastStepZ = player.z; let stepAccum = 0;
 
+  const enableBuildingShadowCasters = (built: BuiltWorld | null, enable: boolean) => {
+    if (!built) return;
+    for (const rig of built.buildingRigs) {
+      const intGrp = rig.interiorGroup;
+      rig.rootGroup.traverse((obj) => {
+        if (obj === intGrp || !(obj instanceof THREE.Mesh)) return;
+        let cur: THREE.Object3D | null = obj.parent;
+        while (cur && cur !== rig.rootGroup) {
+          if (cur === intGrp) return;
+          cur = cur.parent;
+        }
+        obj.castShadow = enable;
+      });
+    }
+  };
+
   const applyQuality = (q: QualityLevel) => {
-    renderer.setPixelRatio(isSoftGl ? 1 : Math.min(window.devicePixelRatio || 1, q === 'low' ? 1.0 : q === 'medium' ? 1.25 : 2.0));
+    // Crisp native DPR per tier — no adaptive resolution scaling
+    renderer.setPixelRatio(isSoftGl ? 1 : Math.min(window.devicePixelRatio || 1, q === 'low' ? 1.0 : q === 'medium' ? 1.5 : 2.0));
     renderer.setSize(mount.clientWidth, mount.clientHeight, false);
-    // Real-time shadows stay off on all tiers; soft painted contact shadows handle grounding
-    renderer.shadowMap.enabled = false; renderer.shadowMap.autoUpdate = false;
-    sky.setShadowQuality(false, 512);
+    const effectiveShadows = !isSoftGl && shadowsEnabled && q !== 'low';
+    const shadowSize = q === 'high' ? 2048 : 1024;
+    renderer.shadowMap.enabled = effectiveShadows;
+    renderer.shadowMap.autoUpdate = false;
+    sky.setShadowQuality(effectiveShadows, shadowSize);
+    enableBuildingShadowCasters(builtWorld, effectiveShadows);
+    shadowDirty = true;
+    renderEngine.setQuality(q);
+    renderEngine.setConfig(fpsCap, effectiveShadows);
     weatherVisuals.setQuality(q);
     townLife.setQuality(q);
     traffic?.setQuality(q);
@@ -142,6 +173,8 @@ export function createTownEngine(
     weather.snapToTime(timeSeconds);
     weatherVisuals.rebuildPuddles(plan);
     applySeasonVisuals(getCalendarSnapshot(timeSeconds).season);
+    enableBuildingShadowCasters(built, !isSoftGl && shadowsEnabled && quality !== 'low');
+    shadowDirty = true;
   };
   rebuildWorld(initialSeed); applyQuality(initialQuality);
 
@@ -170,29 +203,41 @@ export function createTownEngine(
       dt, player.x, player.z, isInside, weather.state, sky.nightFactor,
       (intensity) => townAudio.playThunder(intensity),
     );
-    sky.update(cal.timeOfDay01, cal.solar, cal.moon, {
+    const skyDirty = sky.update(cal.timeOfDay01, cal.solar, cal.moon, {
       cloudCover: weather.state.cloudCover,
       rainIntensity: weather.state.rainIntensity,
       fogDensity: weather.state.fogDensity,
       season: cal.season,
       lightningFlash: flash,
-    });
+    }, player.x, player.z);
+    if (renderer.shadowMap.enabled && (skyDirty || shadowDirty)) {
+      renderer.shadowMap.needsUpdate = true;
+      shadowDirty = false;
+    }
     mats.updateNight(breakable.powerOnline ? sky.nightFactor : 0, elapsedSec);
     mats.updateWetness(weather.state.wetness);
     mats.updateWind(elapsedSec, weather.state.windKmh);
     weathering.update(Math.max(0, (timeSeconds - START_TIME_SECONDS) / DAY_DURATION_SECONDS), weather.state.wetness, cal.season);
+
+    renderEngine.beginFrame(camera);
     if (builtWorld) {
-      const secMaxDistSq = quality === 'low' ? 0 : quality === 'medium' ? 58 * 58 : 95 * 95;
       for (const dh of builtWorld.detailHandles) {
-        if (dh.building.collapsed || secMaxDistSq === 0) { dh.secondaryGroup.visible = false; continue; }
+        if (dh.building.collapsed || quality === 'low') { dh.secondaryGroup.visible = false; continue; }
         const dx = dh.building.x - camX;
         const dz = dh.building.z - camZ;
-        dh.secondaryGroup.visible = dx * dx + dz * dz <= secMaxDistSq;
+        const tier = renderEngine.lod.classify(dx * dx + dz * dz, true);
+        dh.secondaryGroup.visible = quality === 'high' ? tier <= 1 : tier === 0;
       }
     }
 
     townLife.update(dt, elapsedSec, player.x, player.z, isInside, weather.state, cal.season, sky.nightFactor, camX, camY, camZ);
-    traffic?.update(dt, player.x, player.z, isInside, npcSim.npcs, weather.state, sky.nightFactor);
+    const trafficStats = traffic?.update(
+      dt, player.x, player.z, isInside, npcSim.npcs, weather.state, sky.nightFactor,
+      {
+        isSphereVisible: (x, y, z, r) => renderEngine.isSphereVisible(x, y, z, r),
+        classifyLod: (distSq) => renderEngine.lod.classify(distSq, true),
+      },
+    ) ?? { visible: 0, culled: 0 };
 
     // Distance-based footsteps on road, grass, or indoor floor
     if (!orientationPaused) {
@@ -235,7 +280,11 @@ export function createTownEngine(
     renderEngine.update(camera, activeB, player.x, player.z, player.yaw);
     interior.update(dt, activeB, player.x, player.z, player.yaw, player.floor, breakable.powerOnline ? sky.nightFactor : 0, true);
     npcRenderer.update(camera, elapsedSec, activeB?.id ?? null);
-    supplyVisuals?.update(activeB?.id ?? null, npcSim.npcs, npcSim.supply);
+    renderEngine.reportActors(trafficStats.visible, trafficStats.culled, npcRenderer.visibleCount, npcRenderer.culledCount);
+    supplyVisuals?.update(
+      activeB?.id ?? null, npcSim.npcs, npcSim.supply, camX, camZ,
+      (x, y, z, r) => renderEngine.isSphereVisible(x, y, z, r),
+    );
     renderer.render(scene, camera);
     renderEngine.recordRender(Math.max(0.0001, dt), renderer);
   };
@@ -301,10 +350,13 @@ export function createTownEngine(
     get plan() { return plan; }, get player() { return player; }, get interior() { return interior; },
     get renderEngine() { return renderEngine; }, get npcSim() { return npcSim; }, get npcRenderer() { return npcRenderer; },
     get breakable() { return breakable; }, get weather() { return weather; },
-    get quality() { return quality; }, get timeSeconds() { return timeSeconds; },
+    get quality() { return quality; }, get fpsCap() { return fpsCap; }, get shadowsEnabled() { return shadowsEnabled; },
+    get timeSeconds() { return timeSeconds; },
     get speed() { return speed; }, get paused() { return paused; }, get orientationPaused() { return orientationPaused; },
     getDate: () => getCalendarSnapshot(timeSeconds),
     setQuality: (q) => { quality = q; applyQuality(q); renderNow(0.033); },
+    setFpsCap: (cap) => { fpsCap = cap === 30 ? 30 : 60; rs.setFpsCap(fpsCap); renderEngine.setConfig(fpsCap, renderer.shadowMap.enabled); },
+    setShadows: (enabled) => { shadowsEnabled = !!enabled; applyQuality(quality); renderNow(0.033); },
     setSpeed: (s) => {
       if (s === 0) { paused = true; return; }
       const allowed = [1, 5, 20, 50];
@@ -317,11 +369,14 @@ export function createTownEngine(
       weather.forceWeather(c);
       weather.update(timeSeconds, 1.5, 0);
       if (c) weather.snapToTime(timeSeconds);
+      shadowDirty = true;
       renderNow(0.033);
     },
     unlockAudio: () => { breakable.unlockAudio(); townAudio.unlock(); },
     getAudioSettings: () => townAudio.getSettings(),
     setAudioSettings: (partial) => townAudio.setSettings(partial),
+    getVehicles: () => traffic?.getSnapshots() ?? [],
+    getBusStops: () => livedIn?.busStops ?? [],
     tapAt: (nx, ny) => {
       breakable.unlockAudio(); townAudio.unlock();
       if (breakable.tool !== 'hand') {

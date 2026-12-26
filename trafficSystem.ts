@@ -16,6 +16,29 @@ export interface NearestVehicleInfo {
   isBus: boolean;
 }
 
+export interface TrafficCullStats {
+  visible: number;
+  culled: number;
+}
+
+export interface TrafficCullApi {
+  isSphereVisible(x: number, y: number, z: number, radius: number): boolean;
+  classifyLod(distSq: number): 0 | 1 | 2;
+}
+
+export interface VehicleMapSnapshot {
+  id: string;
+  kind: VehicleType;
+  label: string;
+  x: number;
+  z: number;
+  yaw: number;
+  speed: number;
+  parked: boolean;
+  atBusStop: boolean;
+  color: string;
+}
+
 export interface TrafficSystem {
   setQuality(q: QualityLevel): void;
   update(
@@ -26,8 +49,10 @@ export interface TrafficSystem {
     npcs: NpcAgent[],
     weather: WeatherSnapshot,
     nightFactor: number,
-  ): void;
+    cull?: TrafficCullApi,
+  ): TrafficCullStats;
   nearestVehicle(px: number, pz: number): NearestVehicleInfo | null;
+  getSnapshots(): VehicleMapSnapshot[];
   dispose(): void;
 }
 
@@ -205,27 +230,41 @@ export function createTrafficSystem(
       quality = q;
       buildFleet();
     },
-    update: (dt, playerX, playerZ, insideBuilding, npcs, weather, nightFactor) => {
+    update: (dt, playerX, playerZ, insideBuilding, npcs, weather, nightFactor, cull) => {
       blinkClock += dt;
       const nightDim = nightFactor > 0.65;
       assets.updateNightLights(nightFactor);
       const trimMaxDistSq = quality === 'low' ? 0 : quality === 'medium' ? 58 * 58 : 95 * 95;
       const riderMaxDistSq = quality === 'low' ? 34 * 34 : quality === 'medium' ? 68 * 68 : 110 * 110;
+      let visibleCount = 0;
+      let culledCount = 0;
 
       for (const v of vehicles) {
         const parkHidden = (weather.isRaining && v.hideInRain) || (nightDim && v.hideAtNight);
-        v.rig.group.visible = !parkHidden;
         if (parkHidden) {
+          v.rig.group.visible = false;
           v.speed = 0;
+          culledCount++;
           continue;
         }
+
+        // Frustum cull offscreen vehicles (simulation still steps smoothly below)
+        const cullRadius = v.kind === 'bus' ? 5.2 : v.kind === 'scooter' ? 1.8 : 3.2;
+        const inView = !cull || cull.isSphereVisible(v.x, 1.2, v.z, cullRadius);
+        v.rig.group.visible = inView;
 
         // Distance/quality LOD for trim & enclosed riders (scooters always keep riders visible)
         const pdxCam = v.x - playerX;
         const pdzCam = v.z - playerZ;
         const distSq = pdxCam * pdxCam + pdzCam * pdzCam;
-        v.rig.trimGroup.visible = trimMaxDistSq > 0 && distSq <= trimMaxDistSq;
-        v.rig.riderGroup.visible = v.kind === 'scooter' || distSq <= riderMaxDistSq;
+        if (inView) {
+          visibleCount++;
+          const tier = cull ? cull.classifyLod(distSq) : (distSq <= trimMaxDistSq ? 0 : distSq <= riderMaxDistSq ? 1 : 2);
+          v.rig.trimGroup.visible = quality !== 'low' && tier <= 1;
+          v.rig.riderGroup.visible = v.kind === 'scooter' || tier <= 1;
+        } else {
+          culledCount++;
+        }
 
         // Bus stop pause logic
         let atBusStop = false;
@@ -336,6 +375,7 @@ export function createTrafficSystem(
           setSignalMat(v, turnDir, blinkOn);
         }
       }
+      return { visible: visibleCount, culled: culledCount };
     },
     nearestVehicle: (px, pz) => {
       let best: NearestVehicleInfo | null = null;
@@ -348,6 +388,18 @@ export function createTrafficSystem(
       }
       return best;
     },
+    getSnapshots: () => vehicles.map((v, i) => ({
+      id: v.kind === 'bus' ? 'veh_bus' : `veh_${v.kind}_${i}`,
+      kind: v.kind,
+      label: v.kind === 'bus' ? 'Vij Town Bus'
+        : v.kind === 'auto' ? 'Auto-Rickshaw'
+        : v.kind === 'suv' ? 'SUV'
+        : v.kind.charAt(0).toUpperCase() + v.kind.slice(1),
+      x: v.x, z: v.z, yaw: v.yaw, speed: v.speed,
+      parked: v.speed === 0 && !v.rig.group.visible && (v.hideInRain || v.hideAtNight),
+      atBusStop: v.kind === 'bus' && v.stopTimer > 0,
+      color: v.kind === 'bus' ? '#0f766e' : colorForType(v.kind, Math.max(0, i - 1)),
+    })),
     dispose: () => {
       scene.remove(root);
       assets.dispose();
