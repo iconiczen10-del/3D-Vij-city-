@@ -57,5 +57,6 @@ export function buildHudSnapshot(
     weather: weather ? { ...weather, forecast: weather.forecast.map((d) => ({ ...d })) } : undefined,
     supply: npcSim.supply.snapshot(_timeSeconds),
     vmc: npcSim.vmc.snapshot(),
+    liveCricket: npcSim.cricket.getLiveHudState(player.x, player.z),
   };
 }

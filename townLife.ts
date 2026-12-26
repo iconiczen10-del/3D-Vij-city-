@@ -8,6 +8,7 @@ import type { WeatherSnapshot } from './weatherSystem';
 
 export interface TownLife {
   setQuality(q: QualityLevel): void;
+  setLowShed(hideSmokeAndBirds: boolean): void;
   rebuild(wirePerches: WirePerch[], chimneyTops: Array<{ x: number; y: number; z: number }>): void;
   update(
     dt: number,
@@ -170,6 +171,8 @@ export function createTownLife(
   };
 
   let quality = initialQuality;
+  let lowShedSmokeBirds = false;
+  let petFrameTick = 0;
   let perches = initialPerches;
   let chimneys = initialChimneys;
   let birds: BirdAgent[] = [];
@@ -320,6 +323,14 @@ export function createTownLife(
       quality = q;
       buildActors();
     },
+    setLowShed: (hide) => {
+      lowShedSmokeBirds = hide;
+      if (hide) {
+        birdsGroup.visible = false;
+        smokeMesh.count = 0;
+        leafMesh.count = 0;
+      }
+    },
     rebuild: (nextPerches, nextChimneys) => {
       perches = nextPerches;
       chimneys = nextChimneys;
@@ -330,10 +341,12 @@ export function createTownLife(
       const rainHidden = weather.rainIntensity > 0.45;
       const nightReduced = nightFactor > 0.72;
       const windFactor = Math.max(0.15, weather.windKmh / 16);
+      petFrameTick = (petFrameTick + 1) & 0xffff;
 
       // 1) Birds on wires: take off when player comes within 8m
-      birdsGroup.visible = !insideBuilding;
-      if (!insideBuilding) {
+      const showBirds = !insideBuilding && !lowShedSmokeBirds;
+      birdsGroup.visible = showBirds;
+      if (showBirds) {
         for (let i = 0; i < birds.length; i++) {
           const b = birds[i];
           const shouldHide = rainHidden || (nightReduced && i % 2 === 1);
@@ -417,6 +430,7 @@ export function createTownLife(
           const distSq = (p.x - px) * (p.x - px) + (p.z - pz) * (p.z - pz);
           p.group.visible = !sheltered && distSq < 65 * 65;
           if (!p.group.visible) continue;
+          if (distSq > 28 * 28 && (petFrameTick + i) % 3 !== 0) continue;
 
           if (p.waitTimer > 0) {
             p.waitTimer -= dt;
@@ -465,7 +479,7 @@ export function createTownLife(
       }
 
       // 3) Chimney smoke (1 instanced draw call; stronger in Winter, suppressed in heavy rain)
-      const smokeActive = !insideBuilding && chimneys.length > 0 && weather.rainIntensity < 0.65;
+      const smokeActive = !insideBuilding && !lowShedSmokeBirds && chimneys.length > 0 && weather.rainIntensity < 0.65;
       if (!smokeActive) {
         smokeMesh.count = 0;
       } else {
@@ -498,7 +512,7 @@ export function createTownLife(
 
       // 4) Falling leaves around player (never indoors!)
       updateLeafColors(season);
-      if (insideBuilding) {
+      if (insideBuilding || lowShedSmokeBirds) {
         leafMesh.count = 0;
       } else {
         const seasonMult = season === 'Winter' ? 1.0 : season === 'Summer' ? 0.75 : season === 'Spring' ? 0.55 : 0.25;

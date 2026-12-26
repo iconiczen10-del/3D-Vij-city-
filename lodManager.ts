@@ -12,9 +12,15 @@ export interface LodThresholds {
 }
 
 const THRESHOLDS: Record<QualityLevel, LodThresholds> = {
-  low: { l0: 28, l1: 60, l0Sq: 28 * 28, l1Sq: 60 * 60 },
+  low: { l0: 26, l1: 56, l0Sq: 26 * 26, l1Sq: 56 * 56 },
   medium: { l0: 42, l1: 95, l0Sq: 42 * 42, l1Sq: 95 * 95 },
   high: { l0: 55, l1: 125, l0Sq: 55 * 55, l1Sq: 125 * 125 },
+};
+
+const DRAW_DIST: Record<QualityLevel, number> = {
+  low: 175,
+  medium: 260,
+  high: 440,
 };
 
 const _sharedFrustum = new THREE.Frustum();
@@ -24,6 +30,7 @@ const _sharedSphere = new THREE.Sphere();
 export class LodManager {
   public quality: QualityLevel = 'medium';
   public thresholds: LodThresholds = THRESHOLDS.medium;
+  public maxDrawDist = DRAW_DIST.medium;
   public lod0Count = 0;
   public lod1Count = 0;
   public lod2Count = 0;
@@ -35,6 +42,7 @@ export class LodManager {
   public setQuality(q: QualityLevel): void {
     this.quality = q;
     this.thresholds = THRESHOLDS[q];
+    this.maxDrawDist = DRAW_DIST[q];
   }
 
   /** Begins a frame: resets LOD counters and updates shared camera frustum planes once. */
@@ -46,7 +54,7 @@ export class LodManager {
     this.camX = camera.position.x;
     this.camY = camera.position.y;
     this.camZ = camera.position.z;
-    this.farSq = camera.far * camera.far;
+    this.farSq = this.maxDrawDist * this.maxDrawDist;
     _sharedProjScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     _sharedFrustum.setFromProjectionMatrix(_sharedProjScreen);
   }
@@ -68,7 +76,7 @@ export class LodManager {
   public isSphereVisible(x: number, y: number, z: number, radius: number): boolean {
     const dx = x - this.camX;
     const dz = z - this.camZ;
-    const maxR = Math.sqrt(this.farSq) + radius;
+    const maxR = this.maxDrawDist + radius;
     if (dx * dx + dz * dz > maxR * maxR) return false;
     _sharedSphere.center.set(x, y, z);
     _sharedSphere.radius = radius;

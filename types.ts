@@ -90,4 +90,5 @@ export interface HudSnapshot {
   weather?: import('./weatherSystem').WeatherSnapshot;
   supply?: import('./supplyTypes').SupplySnapshot;
   vmc?: import('./vmcTypes').VmcSnapshot;
+  liveCricket?: import('./cricketEconomyTypes').LiveMatchHudState | null;
 }

@@ -1,4 +1,5 @@
 // cricketMatchTypes.ts — Data contracts for 4-a-side fixtures, live ball-by-ball simulation, and league records
+import type { DeliveryPhysics } from './cricketEconomyTypes';
 export type TeamId = 'falcons' | 'titans';
 export type MatchFormat = 'T3' | 'T5' | 'T8' | 'T10';
 export type MatchPhase = 'scheduled' | 'warmup' | 'live' | 'rain_delay' | 'completed';
@@ -42,6 +43,7 @@ export interface BallEvent {
   isWicket: boolean;
   isBoundary: boolean;
   commentary: string;
+  physics?: DeliveryPhysics;
 }
 
 export interface InningsState {

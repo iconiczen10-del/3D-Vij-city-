@@ -69,13 +69,38 @@ export function createHeadlessCricket(engine: TownEngine) {
   };
 
   const cricket = () => engine.npcSim.cricket.snapshot();
-
+  const cricketFixtures = () => {
+    const cal = engine.getDate();
+    return { ok: true, fixtures: engine.npcSim.cricket.getFixtures(cal.totalDayIndex, cal.year) };
+  };
+  const cricketLive = () => {
+    const snap = engine.npcSim.cricket.snapshot();
+    return { ok: true, liveMatch: snap.liveMatch, onDutyCount: snap.onDutyCount, seatedSpectators: snap.seatedSpectators };
+  };
+  const cricketRecords = () => engine.npcSim.cricket.getRecordsSnapshot(engine.breakable.powerOnline);
+  const skipToMatch = () => {
+    const cal = engine.getDate();
+    const fx = engine.npcSim.cricket.startLiveNow(cal.totalDayIndex, cal.weekdayIndex, cal.year);
+    engine.renderNow();
+    return { ok: true, fixture: fx, live: engine.npcSim.cricket.snapshot().liveMatch };
+  };
   const simulateMatch = () => {
     const cal = engine.getDate();
     const res = engine.npcSim.cricket.simulateNextMatch(cal.totalDayIndex, cal.weekdayIndex, cal.year);
     engine.renderNow();
     return { ok: true, match: res, state: engine.npcSim.cricket.snapshot() };
   };
+  const simulateYear = () => {
+    const cal = engine.getDate();
+    const res = engine.npcSim.cricket.simulateFullYear(cal.totalDayIndex, cal.year);
+    engine.renderNow();
+    return res;
+  };
+  const playBall = (input: { mode: 'bat' | 'bowl'; timing?: number; shotDir?: 'straight' | 'off' | 'leg' | 'loft'; line?: 'off' | 'stumps' | 'leg'; length?: 'yorker' | 'good' | 'short' }) => {
+    const ev = engine.npcSim.cricket.playManualBall(input);
+    engine.renderNow();
+    return { ok: !!ev, event: ev, live: engine.npcSim.cricket.snapshot().liveMatch };
+  };
 
-  return { stadium, cricketWorldCheck, cricket, simulateMatch };
+  return { stadium, cricketWorldCheck, cricket, cricketFixtures, cricketLive, cricketRecords, skipToMatch, simulateMatch, simulateYear, playBall };
 }

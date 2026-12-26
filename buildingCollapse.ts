@@ -35,6 +35,7 @@ export function createCollapseManager(
   debris: DebrisPool,
   audio: BreakableAudio,
   onCollapsed: (b: BuildingData) => void,
+  onDamaged?: (id: string) => void,
 ): CollapseManager {
   const entries = new Map<string, BuildingDestructionEntry>();
   const matStone = new THREE.MeshStandardMaterial({ color: '#8a867e', roughness: 0.94, metalness: 0.04 });
@@ -69,6 +70,7 @@ export function createCollapseManager(
     if (e.state === 'collapsed' || e.state === 'collapsing') {
       return { hp: 0, collapsedNow: false, label: `${e.building.name} · Collapsed` };
     }
+    onDamaged?.(id);
     e.hp = Math.max(0, e.hp - amount);
     e.shakeT = 0.28;
     debris.spawnBurst(hitX, hitY, hitZ, 'stone', 10, 0.9, 5.2, 0);

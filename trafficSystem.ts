@@ -79,6 +79,7 @@ interface VehicleAgent {
   hideAtNight: boolean;
   phase: number;
   signalState: -1 | 0 | 1; // -1 right, 0 off, 1 left
+  cachedBlocked: boolean;
 }
 
 // Right-hand lane loop matching bus stop shelters at (±29.2, 0) and (0, ±29.2)
@@ -152,6 +153,7 @@ export function createTrafficSystem(
   let quality = initialQuality;
   let vehicles: VehicleAgent[] = [];
   let blinkClock = 0;
+  let frameTick = 0;
 
   const setSignalMat = (v: VehicleAgent, dir: -1 | 0 | 1, on: boolean) => {
     const offMat = assets.signalOffMat;
@@ -180,7 +182,7 @@ export function createTrafficSystem(
     const bus: VehicleAgent = {
       rig: assets.build('bus', '#2b7a78', 0), kind: 'bus', loop: INNER_CCW_LOOP,
       segIdx: 0, segT: 0.25, x: 0, z: 0, yaw: 0, baseSpeed: 5.2, speed: 5.2, wheelAngle: 0,
-      stopTimer: 0, lastStopId: '', hideInRain: false, hideAtNight: false, phase: 0, signalState: 0,
+      stopTimer: 0, lastStopId: '', hideInRain: false, hideAtNight: false, phase: 0, signalState: 0, cachedBlocked: false,
     };
     placeOnLoop(bus);
     root.add(bus.rig.group);
@@ -198,7 +200,7 @@ export function createTrafficSystem(
         stopTimer: 0, lastStopId: '',
         hideInRain: kind === 'auto' ? i % 2 === 0 : i % 4 === 3,
         hideAtNight: i % 3 === 2,
-        phase: i * 1.13, signalState: 0,
+        phase: i * 1.13, signalState: 0, cachedBlocked: false,
       };
       placeOnLoop(agent);
       root.add(agent.rig.group);
@@ -215,7 +217,7 @@ export function createTrafficSystem(
         segIdx: (i + 1) % 4, segT: (i * 0.31 + 0.4) % 1,
         x: 0, z: 0, yaw: 0, baseSpeed: sp, speed: sp, wheelAngle: 0,
         stopTimer: 0, lastStopId: '', hideInRain: i % 2 === 0, hideAtNight: i % 3 === 1,
-        phase: i * 0.9, signalState: 0,
+        phase: i * 0.9, signalState: 0, cachedBlocked: false,
       };
       placeOnLoop(sc);
       root.add(sc.rig.group);
@@ -232,6 +234,7 @@ export function createTrafficSystem(
     },
     update: (dt, playerX, playerZ, insideBuilding, npcs, weather, nightFactor, cull) => {
       blinkClock += dt;
+      frameTick = (frameTick + 1) & 0xffff;
       const nightDim = nightFactor > 0.65;
       assets.updateNightLights(nightFactor);
       const trimMaxDistSq = quality === 'low' ? 0 : quality === 'medium' ? 58 * 58 : 95 * 95;
@@ -239,7 +242,8 @@ export function createTrafficSystem(
       let visibleCount = 0;
       let culledCount = 0;
 
-      for (const v of vehicles) {
+      for (let vi = 0; vi < vehicles.length; vi++) {
+        const v = vehicles[vi];
         const parkHidden = (weather.isRaining && v.hideInRain) || (nightDim && v.hideAtNight);
         if (parkHidden) {
           v.rig.group.visible = false;
@@ -295,25 +299,32 @@ export function createTrafficSystem(
         const stopDist = v.kind === 'bus' ? 7.4 : v.kind === 'scooter' || v.kind === 'auto' ? 5.2 : 6.4;
         const laneHalf = v.kind === 'bus' ? 2.15 : 1.75;
 
+        const isFar = distSq > 42 * 42;
+        const doYieldScan = !isFar || ((frameTick + vi) % 4 === 0);
         let blocked = atBusStop;
-        if (!blocked && !insideBuilding) {
-          const pdx = playerX - v.x;
-          const pdz = playerZ - v.z;
-          const fwd = pdx * fx + pdz * fz;
-          const lat = Math.abs(pdx * rx + pdz * rz);
-          if (fwd > 0.5 && fwd < stopDist && lat < laneHalf) blocked = true;
-        }
-        if (!blocked) {
-          for (let i = 0; i < npcs.length; i++) {
-            const n = npcs[i];
-            if (n.locationKind === 'interior') continue;
-            const ndx = n.x - v.x;
-            const ndz = n.z - v.z;
-            if (ndx * ndx + ndz * ndz > stopDist * stopDist) continue;
-            const fwd = ndx * fx + ndz * fz;
-            const lat = Math.abs(ndx * rx + ndz * rz);
-            if (fwd > 0.6 && fwd < stopDist && lat < laneHalf) { blocked = true; break; }
+        if (!blocked && doYieldScan) {
+          if (!insideBuilding) {
+            const pdx = playerX - v.x;
+            const pdz = playerZ - v.z;
+            const fwd = pdx * fx + pdz * fz;
+            const lat = Math.abs(pdx * rx + pdz * rz);
+            if (fwd > 0.5 && fwd < stopDist && lat < laneHalf) blocked = true;
           }
+          if (!blocked) {
+            for (let i = 0; i < npcs.length; i++) {
+              const n = npcs[i];
+              if (n.locationKind === 'interior') continue;
+              const ndx = n.x - v.x;
+              const ndz = n.z - v.z;
+              if (ndx * ndx + ndz * ndz > stopDist * stopDist) continue;
+              const fwd = ndx * fx + ndz * fz;
+              const lat = Math.abs(ndx * rx + ndz * rz);
+              if (fwd > 0.6 && fwd < stopDist && lat < laneHalf) { blocked = true; break; }
+            }
+          }
+          v.cachedBlocked = blocked;
+        } else if (!blocked) {
+          blocked = v.cachedBlocked;
         }
 
         const weatherSpeedScale = weather.isRaining ? 0.78 : 1.0;
@@ -346,33 +357,39 @@ export function createTrafficSystem(
           v.rig.group.position.set(v.x, 0, v.z);
           v.rig.group.rotation.y = v.yaw;
 
-          // Spin wheels proportionally to speed and wheel radius
-          v.wheelAngle += (v.speed / v.rig.wheelRadius) * dt;
-          for (const w of v.rig.wheels) w.rotation.x = v.wheelAngle;
+          // Spin wheels only when visible and near/mid
+          if (inView && !isFar) {
+            v.wheelAngle += (v.speed / v.rig.wheelRadius) * dt;
+            for (const w of v.rig.wheels) w.rotation.x = v.wheelAngle;
+          }
 
           // Predict upcoming turn or detect active turning for indicator blinkers
-          const nextSegLen = Math.max(1, Math.hypot(nb.x - na.x, nb.z - na.z));
-          const remDist = nextSegLen * (1 - v.segT);
-          if (Math.abs(diff) > 0.05) {
-            turnDir = diff > 0 ? 1 : -1;
-          } else if (remDist < 11.5) {
-            const nx = nb.x - na.x;
-            const nz = nb.z - na.z;
-            const ux = nc.x - nb.x;
-            const uz = nc.z - nb.z;
-            const ul = Math.max(0.01, Math.hypot(ux, uz));
-            const lx = nz / nextSegLen;
-            const lz = -nx / nextSegLen;
-            const dotLeft = (ux / ul) * lx + (uz / ul) * lz;
-            if (Math.abs(dotLeft) > 0.25) turnDir = dotLeft > 0 ? 1 : -1;
+          if (inView && !isFar) {
+            const nextSegLen = Math.max(1, Math.hypot(nb.x - na.x, nb.z - na.z));
+            const remDist = nextSegLen * (1 - v.segT);
+            if (Math.abs(diff) > 0.05) {
+              turnDir = diff > 0 ? 1 : -1;
+            } else if (remDist < 11.5) {
+              const nx = nb.x - na.x;
+              const nz = nb.z - na.z;
+              const ux = nc.x - nb.x;
+              const uz = nc.z - nb.z;
+              const ul = Math.max(0.01, Math.hypot(ux, uz));
+              const lx = nz / nextSegLen;
+              const lz = -nx / nextSegLen;
+              const dotLeft = (ux / ul) * lx + (uz / ul) * lz;
+              if (Math.abs(dotLeft) > 0.25) turnDir = dotLeft > 0 ? 1 : -1;
+            }
           }
         }
 
-        const blinkOn = turnDir !== 0 && Math.sin(blinkClock * Math.PI * 3.6 + v.phase) > 0;
-        const encoded: -1 | 0 | 1 = blinkOn ? turnDir : 0;
-        if (encoded !== v.signalState) {
-          v.signalState = encoded;
-          setSignalMat(v, turnDir, blinkOn);
+        if (inView && !isFar) {
+          const blinkOn = turnDir !== 0 && Math.sin(blinkClock * Math.PI * 3.6 + v.phase) > 0;
+          const encoded: -1 | 0 | 1 = blinkOn ? turnDir : 0;
+          if (encoded !== v.signalState) {
+            v.signalState = encoded;
+            setSignalMat(v, turnDir, blinkOn);
+          }
         }
       }
       return { visible: visibleCount, culled: culledCount };

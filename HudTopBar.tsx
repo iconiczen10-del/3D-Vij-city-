@@ -1,9 +1,11 @@
 // HudTopBar.tsx — Compact top-right date/time, weather pill, speed controls (Pause/1x/5x/20x/50x), Calendar, Weather/SimGod, and Settings popovers
 import React, { useState } from 'react';
 import { CalendarDays, Landmark, Package, Pause, Play, RotateCw, Settings2, Volume2, VolumeX } from 'lucide-react';
+import { BenchmarkSection } from './BenchmarkSection';
 import { CalendarPanel, WeatherGlyph, WeatherPanel } from './CalendarWeatherPanels';
 import { hudOpacityFromPrefs, hudScaleFromSize, type HudPrefs } from './hudPrefs';
 import { HudSettingsSection } from './HudSettingsSection';
+import type { BenchmarkProgress, BenchmarkResult } from './renderBenchmark';
 import { SupplyPanel } from './SupplyPanel';
 import { VmcPanel } from './VmcPanel';
 import type { AudioSettings } from './townAudio';
@@ -22,6 +24,10 @@ interface HudTopBarProps {
   onQuality(q: QualityLevel): void; onFpsCap(cap: 30 | 60): void; onShadows(enabled: boolean): void;
   onRegenerate(seed: number): void;
   onForceWeather(c: WeatherCondition | null): void;
+  benchmarkProgress: BenchmarkProgress;
+  benchmarkResult: BenchmarkResult | null;
+  onRunBenchmark(): void;
+  onCancelBenchmark(): void;
 }
 type PopoverMode = 'none' | 'calendar' | 'weather' | 'supply' | 'vmc' | 'audio' | 'settings';
 const QUALITIES: QualityLevel[] = ['low', 'medium', 'high'];
@@ -30,6 +36,7 @@ const FPS_OPTIONS: Array<30 | 60> = [30, 60];
 export const HudTopBar: React.FC<HudTopBarProps> = ({
   hud, quality, fpsCap, shadowsEnabled, seed, renderDebug, hudPrefs, onHudPrefsChange, audioSettings, onAudioChange,
   onToggleDebug, onSpeed, onTogglePause, onQuality, onFpsCap, onShadows, onRegenerate, onForceWeather,
+  benchmarkProgress, benchmarkResult, onRunBenchmark, onCancelBenchmark,
 }) => {
   const [popover, setPopover] = useState<PopoverMode>('none');
   const [seedInput, setSeedInput] = useState(String(seed));
@@ -315,6 +322,13 @@ export const HudTopBar: React.FC<HudTopBarProps> = ({
             <span>Render stats (F3)</span>
             <span className="font-mono">{renderDebug ? 'ON' : 'OFF'}</span>
           </button>
+
+          <BenchmarkSection
+            progress={benchmarkProgress}
+            result={benchmarkResult}
+            onRun={onRunBenchmark}
+            onCancel={onCancelBenchmark}
+          />
         </div>
       )}
     </div>

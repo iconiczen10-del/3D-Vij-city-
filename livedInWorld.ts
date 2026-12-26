@@ -28,6 +28,8 @@ export interface LivedInWorld {
   readonly chimneyTops: Array<{ x: number; y: number; z: number }>;
   readonly busStops: BusStop[];
   setSeason(season: SeasonName): void;
+  setClutterVisible(vis: boolean): void;
+  setWiresVisible(vis: boolean): void;
   dispose(): void;
 }
 
@@ -413,11 +415,13 @@ export function buildLivedInWorld(
   addMerged(bushGeos, bushMat);
 
   // Overhead utility wires (1 draw call!)
+  let wireLines: THREE.LineSegments | null = null;
   if (wireVerts.length > 0) {
     const wGeo = trackG(new THREE.BufferGeometry());
     wGeo.setAttribute('position', new THREE.Float32BufferAttribute(wireVerts, 3));
     const wMat = trackM(new THREE.LineBasicMaterial({ color: '#1b2026', transparent: true, opacity: 0.78 }));
-    group.add(new THREE.LineSegments(wGeo, wMat));
+    wireLines = new THREE.LineSegments(wGeo, wMat);
+    group.add(wireLines);
   }
 
   // Instanced soft contact shadows (1 draw call!)
@@ -542,6 +546,12 @@ export function buildLivedInWorld(
     chimneyTops,
     busStops,
     setSeason,
+    setClutterVisible: (vis) => {
+      for (const ch of group.children) {
+        if (ch !== wireLines) ch.visible = vis;
+      }
+    },
+    setWiresVisible: (vis) => { if (wireLines) wireLines.visible = vis; },
     dispose: () => {
       parent.remove(group);
       ownGeos.forEach((g) => g.dispose());

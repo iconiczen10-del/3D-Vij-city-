@@ -37,6 +37,9 @@ export interface BuiltWorld {
   hillMat: THREE.MeshStandardMaterial | null;
   treeHandles: import('./buildTrees').TreeSeasonHandles;
   bloomMesh: THREE.InstancedMesh | null;
+  propsGroup: THREE.Group;
+  flowerMeshes: THREE.InstancedMesh[];
+  lampMeshes: THREE.InstancedMesh[];
   detailHandles: BuildingDetailHandle[];
   stadium: StadiumRuntime;
 }
@@ -126,6 +129,8 @@ export function populateWorldGroup(
   return {
     doors, switches, cullEntries, furnitureHits, buildingRigs,
     fountainGroup: builtProps.fountainGroup, gazeboGroup: builtProps.gazeboGroup,
-    hillMat, treeHandles: builtProps.treeHandles, bloomMesh: builtProps.bloomMesh, detailHandles, stadium,
+    hillMat, treeHandles: builtProps.treeHandles, bloomMesh: builtProps.bloomMesh,
+    propsGroup: builtProps.group, flowerMeshes: builtProps.flowerMeshes, lampMeshes: builtProps.lampMeshes,
+    detailHandles, stadium,
   };
 }

@@ -1,6 +1,7 @@
-// renderEngine.ts — Render Engine v2.0 controller for spatial-grid frustum, occlusion, LOD, instancing, interiors, and stats
+// renderEngine.ts — Render Engine 3.0 controller: culling, LOD, instancing, zones, clutter budget, and 7-bucket profiler
 import type * as THREE from 'three';
 import type { BuildingCullEntry } from './buildInteriorMesh';
+import { ClutterBudgetController } from './clutterBudget';
 import { FrustumCullingManager } from './frustumCullingManager';
 import { InstancedRenderingManager } from './instancedRenderingManager';
 import { updateInteriorVisibility } from './interiorCull';
@@ -9,7 +10,7 @@ import { OcclusionCullingManager } from './occlusionCullingManager';
 import { RenderStats, type RenderStatsSnapshot } from './renderStats';
 import type { BuildingData, QualityLevel } from './types';
 
-export const RENDER_ENGINE_NAME = 'Render Engine v2.0';
+export const RENDER_ENGINE_NAME = 'Render Engine 3.0';
 
 export class RenderEngine {
   public readonly name = RENDER_ENGINE_NAME;
@@ -17,6 +18,7 @@ export class RenderEngine {
   public readonly occlusion = new OcclusionCullingManager();
   public readonly instancing = new InstancedRenderingManager();
   public readonly lod = new LodManager();
+  public readonly clutter = new ClutterBudgetController();
   public readonly stats = new RenderStats();
   public enableFrustum = true;
   public enableOcclusion = true;
@@ -25,6 +27,7 @@ export class RenderEngine {
 
   public setQuality(q: QualityLevel): void {
     this.lod.setQuality(q);
+    this.clutter.setQuality(q);
     this.frustum.markDirty();
   }
 
@@ -74,6 +77,8 @@ export class RenderEngine {
     px: number,
     pz: number,
     yaw: number,
+    zone: 'town' | 'stadium' = 'town',
+    shellHidden?: Set<string>,
   ): number {
     const t0 = this.stats.nowMs();
     const activeId = activeBuilding?.id ?? '';
@@ -106,6 +111,9 @@ export class RenderEngine {
     for (let i = 0; i < entries.length; i++) {
       const e = entries[i];
       if (e.object.userData.collapsed) { e.object.visible = false; continue; }
+      if (zone === 'stadium' && e.kind === 'building') { e.object.visible = false; continue; }
+      if (zone === 'stadium' && (e.id === 'square_fountain' || e.id === 'park_gazebo')) { e.object.visible = false; continue; }
+      if (shellHidden && shellHidden.has(e.id)) { e.object.visible = false; continue; }
       const show = e.inFrustum && !e.occluded;
       e.object.visible = show;
       if (show) visibleObjects++;
@@ -135,6 +143,6 @@ export class RenderEngine {
   }
 
   public getStats(): RenderStatsSnapshot {
-    return this.stats.snapshot;
+    return this.stats.cloneSnapshot();
   }
 }

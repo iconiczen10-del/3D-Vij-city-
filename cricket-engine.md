@@ -1,10 +1,11 @@
-# Cricket Engine 1.1 (`v0.7.1` — Milestone 1 Fixes)
+# Cricket Engine 1.3 (`v0.7.3` — Milestone 2 Complete)
 
-The **Cricket Engine** adds a full south-of-town Cricket Precinct connected beyond `South Ring Rd`, built across three planned milestones:
+The **Cricket Engine** adds a full south-of-town Cricket Precinct connected beyond `South Ring Rd`, with live matches, real citizen crowd AI, Board economy, Coach planning, and IndexedDB Supercomputer records:
 
-- **`v0.7.1` (Current — Cricket Engine 1.1: Unobstructed Ground, Full Stand/Wall/Prop Physics, Furnished Booths)**
-- `v0.7.0` (Initial world, citizens, stadium, Board HQ & interactables)
-- `v0.7.2+` (Planned — Deterministic 4-a-side match simulator, real crowd AI, Board finances, IndexedDB Supercomputer records, broadcast UI)
+- **`v0.7.3` (Current — Milestone 2 Complete: 3D Ball Physics, Jump-In Bat/Bowl, Board Ledger & Vij Bank Debt, Coach AI, IndexedDB Supercomputer)**
+- `v0.7.2` (Live match scheduler, ball-by-ball engine & NPC match-day brain)
+- `v0.7.1` / `v0.7.0` (World, citizens, stadium physics, Board HQ & interactables)
+- `v0.7.4+` (Planned — Milestone 3: multi-camera broadcast viewer, replays, full Supercomputer search/compare/chart UI & procedural cricket Web Audio)
 
 ## World & Layout (`cricketConfig.ts`, `buildGround.ts`)
 - **Unobstructed South Precinct:** Horizon hills pushed beyond `z = 290..365` (well outside `WORLD_BOUNDS.maxZ = 230`) so no terrain covers the stadium.

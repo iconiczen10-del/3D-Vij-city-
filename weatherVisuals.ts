@@ -6,6 +6,7 @@ import type { WeatherSnapshot } from './weatherSystem';
 export interface WeatherVisuals {
   readonly lightningFlash: number;
   setQuality(q: QualityLevel): void;
+  setLowShed(compactRainAndPuddles: boolean): void;
   rebuildPuddles(plan: TownPlan): void;
   update(
     dt: number,
@@ -170,8 +171,9 @@ export function createWeatherVisuals(scene: THREE.Scene, initialQuality: Quality
   };
 
   let quality: QualityLevel = initialQuality;
+  let lowShedRain = false;
   const maxCloudsForQ = () => (quality === 'low' ? 14 : quality === 'medium' ? 20 : MAX_CLOUDS);
-  const maxRainForQ = () => (quality === 'low' ? 140 : quality === 'medium' ? 240 : MAX_RAIN);
+  const maxRainForQ = () => (quality === 'low' ? (lowShedRain ? 72 : 140) : quality === 'medium' ? 240 : MAX_RAIN);
 
   // Lightning & delayed thunder state
   let lightningFlash = 0;
@@ -249,11 +251,13 @@ export function createWeatherVisuals(scene: THREE.Scene, initialQuality: Quality
     // 3) Update puddle visibility & opacity from slow wetness
     if (puddleMesh && Math.abs(weather.wetness - lastWetApplied) >= 0.01) {
       lastWetApplied = weather.wetness;
-      const showPuddles = weather.wetness > 0.08;
+      const showPuddles = !lowShedRain && weather.wetness > 0.08;
       puddleMesh.visible = showPuddles;
       if (showPuddles) {
         puddleMat.opacity = Math.min(0.68, (weather.wetness - 0.08) * 0.78);
       }
+    } else if (puddleMesh && lowShedRain && puddleMesh.visible) {
+      puddleMesh.visible = false;
     }
 
     // 4) Lightning flashes followed by delayed thunder rumble
@@ -284,6 +288,12 @@ export function createWeatherVisuals(scene: THREE.Scene, initialQuality: Quality
   return {
     get lightningFlash() { return lightningFlash; },
     setQuality: (q: QualityLevel) => { quality = q; },
+    setLowShed: (compact) => {
+      if (lowShedRain === compact) return;
+      lowShedRain = compact;
+      lastWetApplied = -1;
+      if (compact && puddleMesh) puddleMesh.visible = false;
+    },
     rebuildPuddles,
     update,
     dispose: () => {

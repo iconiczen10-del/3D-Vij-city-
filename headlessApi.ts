@@ -29,7 +29,13 @@ declare global {
       stadium(): Record<string, unknown>;
       cricketWorldCheck(): Record<string, unknown>;
       cricket(): Record<string, unknown>;
+      cricketFixtures(): Record<string, unknown>;
+      cricketLive(): Record<string, unknown>;
+      cricketRecords(): Record<string, unknown>;
+      skipToMatch(): Record<string, unknown>;
       simulateMatch(): Record<string, unknown>;
+      simulateYear(): Record<string, unknown>;
+      playBall(input: { mode: 'bat' | 'bowl'; timing?: number; shotDir?: 'straight' | 'off' | 'leg' | 'loft'; line?: 'off' | 'stumps' | 'leg'; length?: 'yorker' | 'good' | 'short' }): Record<string, unknown>;
       setSpeed(speed: number): Record<string, unknown>;
       skipDays(days: number): Record<string, unknown>;
       setWeather(condition: string | null): Record<string, unknown>;
@@ -43,6 +49,7 @@ declare global {
       step(seconds: number): Record<string, unknown>;
       check(): Record<string, unknown>;
       renderStats(): Record<string, unknown>;
+      benchmark(): Promise<Record<string, unknown>>;
       npcs(): Array<Record<string, unknown>>;
       npc(id: string): Record<string, unknown> | null;
       npcStats(): Record<string, unknown>;
@@ -225,6 +232,7 @@ export function attachHeadlessApi(engine: TownEngine): () => void {
       return runTownCheck(engine.plan, nav, runtimeErrors, engine.interior, activeB?.id ?? null);
     },
     renderStats: () => ({ ...engine.renderEngine.getStats() }),
+    benchmark: async () => (await engine.runBenchmark()) as unknown as Record<string, unknown>,
     setQuality: (q: QualityLevel) => {
       engine.setQuality(q);
       return { ok: true, quality: engine.quality, renderStats: { ...engine.renderEngine.getStats() } };

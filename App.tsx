@@ -1,6 +1,7 @@
 // App.tsx — Full-viewport 3D canvas host, fullscreen start, portrait pause, tap raycast, and safe-area HUD
 import React, { useEffect, useRef, useState } from 'react';
 import { createTownEngine, type TownEngine } from './engine';
+import { CricketPlayBar } from './CricketPlayBar';
 import { attachHeadlessApi } from './headlessApi';
 import { ContextLostNotice, HudBottomCenter } from './HudOverlays';
 import { hudOpacityFromPrefs, hudScaleFromSize, loadHudPrefs, saveHudPrefs, type HudPrefs } from './hudPrefs';
@@ -9,6 +10,7 @@ import { Joystick } from './Joystick';
 import { drawMinimap } from './minimap';
 import { NpcInspector } from './NpcInspector';
 import { applyLookDelta } from './playerController';
+import type { BenchmarkProgress, BenchmarkResult } from './renderBenchmark';
 import { RenderDebugOverlay } from './RenderDebugOverlay';
 import { FullscreenRestoreButton, requestFullscreenLandscape, RotateOverlay, StartOverlay } from './StartOverlay';
 import { ToolBar } from './ToolBar';
@@ -56,6 +58,8 @@ export default function App() {
   const [audioSettings, setAudioSettings] = useState<AudioSettings>({
     muted: false, master: 0.75, ambience: 0.7, weather: 0.8, sfx: 0.8,
   });
+  const [benchProgress, setBenchProgress] = useState<BenchmarkProgress>({ running: false, phase: 'idle', pct: 0 });
+  const [benchResult, setBenchResult] = useState<BenchmarkResult | null>(null);
   const updateHudPrefs = (partial: Partial<HudPrefs>) => {
     setHudPrefs((prev) => { const next = { ...prev, ...partial }; saveHudPrefs(next); return next; });
   };
@@ -79,9 +83,11 @@ export default function App() {
     window.addEventListener('keydown', onDown);
     window.addEventListener('keyup', onUp);
     const timer = window.setInterval(() => {
+      const tu0 = performance.now();
       const snap = engine.getHud();
       setHud(snap);
       if (mapRef.current) drawMinimap(mapRef.current, engine.plan, snap.playerX, snap.playerZ, snap.yaw, engine.npcSim.npcs, engine.getVehicles());
+      engine.recordUiMs(performance.now() - tu0);
     }, 150);
     return () => {
       window.clearInterval(timer);
@@ -165,6 +171,14 @@ export default function App() {
                 onShadows={(en) => { setShadowsEnabled(en); engineRef.current?.setShadows(en); if (engineRef.current) setHud(engineRef.current.getHud()); }}
                 onRegenerate={(next) => { setSeed(next); engineRef.current?.regenerate(next); if (engineRef.current) setHud(engineRef.current.getHud()); }}
                 onForceWeather={(c) => { engineRef.current?.forceWeather(c); if (engineRef.current) setHud(engineRef.current.getHud()); }}
+                benchmarkProgress={benchProgress}
+                benchmarkResult={benchResult}
+                onRunBenchmark={() => {
+                  const eng = engineRef.current;
+                  if (!eng || benchProgress.running) return;
+                  eng.runBenchmark((p) => setBenchProgress(p)).then((r) => setBenchResult(r));
+                }}
+                onCancelBenchmark={() => engineRef.current?.cancelBenchmark()}
               />
               {hudPrefs.visible && <FullscreenRestoreButton visible={fsAllowed && fsLost && !cfg.headless} onRestore={handleStart} />}
             </div>
@@ -174,7 +188,17 @@ export default function App() {
               <div style={hudClusterStyle} className="origin-bottom-left">
                 <Joystick onMove={(x, y) => { if (engineRef.current) { engineRef.current.player.joyX = x; engineRef.current.player.joyY = y; } }} />
               </div>
-              <div style={hudClusterStyle} className="origin-bottom">
+              <div style={hudClusterStyle} className="origin-bottom flex flex-col items-center gap-1.5">
+                <CricketPlayBar
+                  state={hud.liveCricket}
+                  onMode={(mode) => { engineRef.current?.npcSim.cricket.setPlayMode(mode); if (engineRef.current) setHud(engineRef.current.getHud()); }}
+                  onPlayBall={(input) => { engineRef.current?.npcSim.cricket.playManualBall(input); if (engineRef.current) setHud(engineRef.current.getHud()); }}
+                  onSkipResult={() => {
+                    const eng = engineRef.current; if (!eng) return;
+                    const d = eng.getDate(); eng.npcSim.cricket.simulateNextMatch(d.totalDayIndex, d.weekdayIndex, d.year);
+                    setHud(eng.getHud());
+                  }}
+                />
                 <HudBottomCenter
                   hud={hud}
                   onToggleDoor={(id) => { engineRef.current?.interior.toggleDoor(id); if (engineRef.current) setHud(engineRef.current.getHud()); }}

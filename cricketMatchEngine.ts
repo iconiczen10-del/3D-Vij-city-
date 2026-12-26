@@ -1,4 +1,5 @@
-// cricketMatchEngine.ts — Ball-by-ball 4-a-side cricket delivery solver, rain delay, innings flow, and super over
+// cricketMatchEngine.ts — Ball-by-ball 4-a-side cricket delivery solver with physics, manual input, rain delay & super over
+import type { CoachPlan, ManualBallInput } from './cricketEconomyTypes';
 import { createInnings, formatOvers, hashRng, teamName } from './cricketMatchSetup';
 import {
   MAX_BOWLER_OVERS,
@@ -9,6 +10,7 @@ import {
   type LiveMatchState,
   type TeamId,
 } from './cricketMatchTypes';
+import { applyManualPlayModifier, computeDeliveryPhysics } from './cricketPhysics';
 
 export { formatOvers, startLiveMatch } from './cricketMatchSetup';
 
@@ -19,7 +21,12 @@ function pickNextBowler(inn: InningsState, isSuperOver: boolean, maxPerBowler: n
   return inn.bowlingOrder.find((id) => (inn.bowlerBalls[id] ?? 0) < limit) ?? inn.bowlingOrder[0] ?? inn.currentBowlerId;
 }
 
-export function stepLiveMatchBall(match: LiveMatchState, isHeavyRain: boolean): BallEvent | null {
+export function stepLiveMatchBall(
+  match: LiveMatchState,
+  isHeavyRain: boolean,
+  manualInput?: ManualBallInput,
+  coachPlans?: Partial<Record<TeamId, CoachPlan>>,
+): BallEvent | null {
   if (match.fixture.phase === 'completed') return null;
   if (isHeavyRain) {
     match.fixture.phase = 'rain_delay';
@@ -38,8 +45,8 @@ export function stepLiveMatchBall(match: LiveMatchState, isHeavyRain: boolean): 
 
   const seq = (match.lastBall?.seq ?? 0) + 1;
   const rng = hashRng((match.fixture.seed ^ (match.fixture.dayIndex * 193)) + seq * 7919);
-  const edge = Math.max(-0.18, Math.min(0.22, (striker.skill + striker.form * 0.5) / 145 - (bowler.skill + bowler.form * 0.4) / 140));
-  const r = rng();
+  const rawEdge = Math.max(-0.18, Math.min(0.22, (striker.skill + striker.form * 0.5) / 145 - (bowler.skill + bowler.form * 0.4) / 140));
+  const { roll: r, edge } = applyManualPlayModifier(rng(), rawEdge, manualInput);
 
   let outcome: DeliveryOutcome = 'dot'; let runs = 0; let legal = true; let isWicket = false; let isBoundary = false;
   if (r < 0.04) { outcome = 'wide'; runs = 1; legal = false; }
@@ -73,14 +80,16 @@ export function stepLiveMatchBall(match: LiveMatchState, isHeavyRain: boolean): 
     [inn.strikerId, inn.nonStrikerId] = [inn.nonStrikerId, inn.strikerId];
   }
 
+  const physics = computeDeliveryPhysics(outcome, isWicket, bowler.role === 'bowler', rng, manualInput);
   const overNum = Math.floor(Math.max(0, inn.legalBalls - (legal ? 1 : 0)) / 6);
   const ballInOver = legal ? ((inn.legalBalls - 1) % 6) + 1 : inn.legalBalls % 6;
   const tag = isWicket ? `OUT (${outcome.toUpperCase()})!` : isBoundary ? (outcome === '6' ? 'SIX!' : 'FOUR!') : outcome === 'wide' ? 'Wide (+1)' : outcome === 'noball' ? 'No-ball (+1)' : `${runs} run${runs === 1 ? '' : 's'}`;
-  const commentary = `${overNum}.${ballInOver} ${bowler.name} to ${striker.name}: ${tag}`;
+  const who = manualInput ? ' [YOU]' : '';
+  const commentary = `${overNum}.${ballInOver} ${bowler.name} to ${striker.name}${who}: ${tag}`;
   const ev: BallEvent = {
     seq, innings: match.inningsNum, over: overNum, ballInOver, legal,
     batterId: striker.npcId, batterName: striker.name, bowlerId: bowler.npcId, bowlerName: bowler.name,
-    outcome, runs, isWicket, isBoundary, commentary,
+    outcome, runs, isWicket, isBoundary, commentary, physics,
   };
   match.lastBall = ev;
   match.commentary.unshift(commentary);
@@ -90,11 +99,11 @@ export function stepLiveMatchBall(match: LiveMatchState, isHeavyRain: boolean): 
     [inn.strikerId, inn.nonStrikerId] = [inn.nonStrikerId, inn.strikerId];
     inn.currentBowlerId = pickNextBowler(inn, match.inningsNum >= 3, MAX_BOWLER_OVERS[match.fixture.format]);
   }
-  advanceInningsIfDone(match);
+  advanceInningsIfDone(match, coachPlans);
   return ev;
 }
 
-function advanceInningsIfDone(match: LiveMatchState): void {
+function advanceInningsIfDone(match: LiveMatchState, coachPlans?: Partial<Record<TeamId, CoachPlan>>): void {
   const inn = match.innings;
   const maxW = match.inningsNum >= 3 ? 2 : WICKETS_ALL_OUT;
   if (!(inn.wickets >= maxW || inn.legalBalls >= inn.maxBalls || (inn.target !== null && inn.runs >= inn.target))) return;
@@ -103,7 +112,7 @@ function advanceInningsIfDone(match: LiveMatchState): void {
 
   if (match.inningsNum === 1) {
     match.firstInningsRuns = inn.runs; match.prevInningsSummary = summary;
-    match.innings = createInnings(inn.bowlingTeam, inn.team, match.players, inn.maxBalls, inn.runs + 1);
+    match.innings = createInnings(inn.bowlingTeam, inn.team, match.players, inn.maxBalls, inn.runs + 1, coachPlans?.[inn.bowlingTeam], coachPlans?.[inn.team]);
     match.inningsNum = 2;
     match.commentary.unshift(`Innings break: ${summary}. Target ${inn.runs + 1}.`);
   } else if (match.inningsNum === 2) {
@@ -113,12 +122,12 @@ function advanceInningsIfDone(match: LiveMatchState): void {
     else {
       match.superOverPlayed = true; match.fixture.superOver = true;
       match.prevInningsSummary = `TIED (${match.firstInningsRuns})`;
-      match.innings = createInnings(inn.team, inn.bowlingTeam, match.players, 6, null);
+      match.innings = createInnings(inn.team, inn.bowlingTeam, match.players, 6, null, coachPlans?.[inn.team], coachPlans?.[inn.bowlingTeam]);
       match.inningsNum = 3;
       match.commentary.unshift('Scores tied! Starting SUPER OVER.');
     }
   } else if (match.inningsNum === 3) {
-    match.innings = createInnings(inn.bowlingTeam, inn.team, match.players, 6, inn.runs + 1);
+    match.innings = createInnings(inn.bowlingTeam, inn.team, match.players, 6, inn.runs + 1, coachPlans?.[inn.bowlingTeam], coachPlans?.[inn.team]);
     match.inningsNum = 4;
     match.commentary.unshift(`Super Over break: Target ${inn.runs + 1}.`);
   } else {

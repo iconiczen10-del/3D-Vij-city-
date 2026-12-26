@@ -34,6 +34,7 @@ export function createBreakableEngine(
   scene: THREE.Scene, worldGroup: THREE.Group, plan: TownPlan, built: BuiltWorld,
   interior: InteriorRuntime, mats: MaterialLib, renderEngine: RenderEngine,
   onBreakEvent: (ev: BreakEvent) => void,
+  onBuildingDamaged?: (id: string) => void,
 ): BreakableEngine {
   const audio = createBreakableAudio();
   const debris = createDebrisPool(scene);
@@ -65,10 +66,11 @@ export function createBreakableEngine(
     const e = renderEngine.frustum.entries.find((fe) => fe.id === b.id);
     if (e) e.occluderId = undefined;
     renderEngine.invalidateOccluder(b.id);
+    onBuildingDamaged?.(b.id);
     if (b.id === 'gj_electricity') triggerBlackout(b.x, b.z, 'Power plant collapsed! Town blackout!');
     onBreakEvent({ x: b.x, z: b.z, radius: 28, severity: 1, reason: `${b.name} collapsed!`, evictedBuildingId: b.id });
     shakeAmp = Math.max(shakeAmp, 0.36);
-  });
+  }, onBuildingDamaged);
   for (const r of built.buildingRigs) collapse.register(r.building, r.rootGroup, r.interiorGroup);
 
   const props: OutdoorPropRecord[] = buildOutdoorPropRecords(plan, built.fountainGroup, built.gazeboGroup);

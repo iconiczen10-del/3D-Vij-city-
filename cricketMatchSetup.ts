@@ -1,4 +1,5 @@
-// cricketMatchSetup.ts — Deterministic RNG, squad builder, innings creation, and match toss setup
+// cricketMatchSetup.ts — Deterministic RNG, coach-backed squad builder, innings creation, and match toss setup
+import type { CoachPlan, PlayerCareerState } from './cricketEconomyTypes';
 import {
   MAX_OVERS_BY_FORMAT,
   type FixtureRecord,
@@ -32,42 +33,60 @@ function roleFromOcc(occ: string): PlayerMatchStats['role'] {
   return 'batter';
 }
 
-function buildSquad(npcs: NpcAgent[], team: TeamId, seed: number): PlayerMatchStats[] {
+function buildSquad(
+  npcs: NpcAgent[], team: TeamId, seed: number, careers?: Record<string, PlayerCareerState>,
+): PlayerMatchStats[] {
   const prefix = team === 'falcons' ? 'Falcons ' : 'Titans ';
   const rng = hashRng(seed ^ (team === 'falcons' ? 0x1111 : 0x2222));
   return npcs
     .filter((n) => n.occupation.startsWith(prefix))
     .slice(0, 4)
-    .map((n) => ({
-      npcId: n.id, name: n.name, team, role: roleFromOcc(n.occupation),
-      runs: 0, balls: 0, fours: 0, sixes: 0, out: false,
-      oversBalls: 0, runsConceded: 0, wickets: 0,
-      skill: Math.max(40, Math.min(95, n.stats.workSkill + 12)),
-      form: Math.round(70 + rng() * 30),
-    }));
+    .map((n) => {
+      const c = careers?.[n.id];
+      const fitMod = c ? (c.injuryDaysLeft > 0 ? -18 : (c.fitness - 80) * 0.25) : 0;
+      return {
+        npcId: n.id, name: n.name, team, role: roleFromOcc(n.occupation),
+        runs: 0, balls: 0, fours: 0, sixes: 0, out: false,
+        oversBalls: 0, runsConceded: 0, wickets: 0,
+        skill: Math.max(35, Math.min(96, n.stats.workSkill + 12 + fitMod)),
+        form: c ? c.form : Math.round(70 + rng() * 30),
+      };
+    });
 }
 
 export function createInnings(
   batting: TeamId, bowling: TeamId, players: Record<string, PlayerMatchStats>,
-  maxBalls: number, target: number | null,
+  maxBalls: number, target: number | null, coachBat?: CoachPlan, coachBowl?: CoachPlan,
 ): InningsState {
-  const batOrder = Object.values(players).filter((p) => p.team === batting).map((p) => p.npcId);
+  const defaultBat = Object.values(players).filter((p) => p.team === batting).map((p) => p.npcId);
+  const batOrder = coachBat && coachBat.battingOrder.length === defaultBat.length
+    ? coachBat.battingOrder.filter((id) => players[id]?.team === batting)
+    : defaultBat;
   // Keeper never bowls in 4-a-side cricket
-  const bowlOrder = Object.values(players).filter((p) => p.team === bowling && p.role !== 'keeper').map((p) => p.npcId);
+  const defaultBowl = Object.values(players).filter((p) => p.team === bowling && p.role !== 'keeper').map((p) => p.npcId);
+  const bowlOrder = coachBowl && coachBowl.bowlingOrder.length === defaultBowl.length
+    ? coachBowl.bowlingOrder.filter((id) => players[id]?.team === bowling && players[id]?.role !== 'keeper')
+    : defaultBowl;
+  const finalBat = batOrder.length > 0 ? batOrder : defaultBat;
+  const finalBowl = bowlOrder.length > 0 ? bowlOrder : defaultBowl;
   const bowlerBalls: Record<string, number> = {};
-  for (const id of bowlOrder) bowlerBalls[id] = 0;
+  for (const id of finalBowl) bowlerBalls[id] = 0;
   return {
     team: batting, bowlingTeam: bowling, runs: 0, wickets: 0, legalBalls: 0, maxBalls, target,
-    strikerId: batOrder[0] ?? '', nonStrikerId: batOrder[1] ?? batOrder[0] ?? '',
-    nextBatterIdx: 2, currentBowlerId: bowlOrder[0] ?? '', bowlerBalls,
-    battingOrder: batOrder, bowlingOrder: bowlOrder, completed: false,
+    strikerId: finalBat[0] ?? '', nonStrikerId: finalBat[1] ?? finalBat[0] ?? '',
+    nextBatterIdx: 2, currentBowlerId: finalBowl[0] ?? '', bowlerBalls,
+    battingOrder: finalBat, bowlingOrder: finalBowl, completed: false,
   };
 }
 
-export function startLiveMatch(fixture: FixtureRecord, npcs: NpcAgent[]): LiveMatchState {
+export function startLiveMatch(
+  fixture: FixtureRecord, npcs: NpcAgent[],
+  careers?: Record<string, PlayerCareerState>,
+  coachPlans?: Partial<Record<TeamId, CoachPlan>>,
+): LiveMatchState {
   const rng = hashRng(fixture.seed ^ (fixture.dayIndex * 997));
   const players: Record<string, PlayerMatchStats> = {};
-  for (const p of [...buildSquad(npcs, 'falcons', fixture.seed), ...buildSquad(npcs, 'titans', fixture.seed)]) {
+  for (const p of [...buildSquad(npcs, 'falcons', fixture.seed, careers), ...buildSquad(npcs, 'titans', fixture.seed, careers)]) {
     players[p.npcId] = p;
   }
   const tossWinner: TeamId = rng() < 0.5 ? fixture.home : fixture.away;
@@ -76,7 +95,7 @@ export function startLiveMatch(fixture: FixtureRecord, npcs: NpcAgent[]): LiveMa
   const bowlFirst: TeamId = batFirst === 'falcons' ? 'titans' : 'falcons';
   const maxBalls = MAX_OVERS_BY_FORMAT[fixture.format] * 6;
   fixture.phase = 'live';
-  const inn = createInnings(batFirst, bowlFirst, players, maxBalls, null);
+  const inn = createInnings(batFirst, bowlFirst, players, maxBalls, null, coachPlans?.[batFirst], coachPlans?.[bowlFirst]);
   return {
     fixture, tossWinner, tossDecision, inningsNum: 1, innings: inn,
     prevInningsSummary: '', firstInningsRuns: 0, secondInningsRuns: 0,

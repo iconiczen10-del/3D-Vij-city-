@@ -1,14 +1,17 @@
 // engine.ts — Three.js town lifecycle, Render Engine v2.0, NPE 1.0, Breakable Engine v1.0, Calendar & Weather, 30/60 FPS pacing
 import * as THREE from 'three';
+import { createBlockMerger, type BlockMerger } from './blockMerger';
 import { createBreakableEngine, type BreakableEngine } from './breakableEngine';
 import type { ToolMode } from './breakableTypes';
 import { createWeatheringMaterials } from './buildingWeathering';
 import { populateWorldGroup, type BuiltWorld } from './buildWorld';
 import { getCalendarSnapshot, type CalendarSnapshot, type SeasonName } from './calendarSystem';
 import { findNearestCricketInteractable, updateStadiumRuntime } from './cricketInteractables';
+import { createCricketMatchVisuals, type CricketMatchVisuals } from './cricketMatchVisuals';
 import type { StadiumRuntime } from './cricketTypes';
 import { buildHudSnapshot } from './engineHud';
 import { createRenderSetup } from './engineRender';
+import { createFarBuildingShells, type FarBuildingShells } from './farBuildingShells';
 import { findContainingBuilding } from './floorHeight';
 import { raycastFurniture } from './furnitureBuilder';
 import { createInteriorRuntime, type InteriorRuntime } from './interiorRuntime';
@@ -17,6 +20,7 @@ import { createMaterialLib } from './materialLib';
 import { createNpcRenderer, type NpcRenderer } from './npcRenderer';
 import { createNpcSimulation, type NpcSimulation } from './npcSimulation';
 import { createPlayer, EYE_HEIGHT, stepPlayer, type PlayerState } from './playerController';
+import { RenderBenchmarkRunner, type BenchmarkHost, type BenchmarkProgress, type BenchmarkResult } from './renderBenchmark';
 import { RenderEngine } from './renderEngine';
 import { createSkySystem } from './skySystem';
 import { resolveSupplyAnchors } from './supplyAnchors';
@@ -30,6 +34,7 @@ import type { HudSnapshot, QualityLevel, TownPlan } from './types';
 import { DAY_DURATION_SECONDS, START_TIME_SECONDS } from './version';
 import { createWeatherSystem, type WeatherCondition, type WeatherSystem } from './weatherSystem';
 import { createWeatherVisuals } from './weatherVisuals';
+import { createZoneManager, type ZoneManager } from './zoneManager';
 
 export interface TownEngine {
   plan: TownPlan; player: PlayerState; interior: InteriorRuntime; renderEngine: RenderEngine;
@@ -51,7 +56,11 @@ export interface TownEngine {
   tapAt(ndcX: number, ndcY: number): string | null;
   clearSelectedNpc(): void; regenerate(seed: number): void;
   advanceTime(seconds: number): void; skipDays(days: number): void;
-  renderNow(): void; screenshot(): string; getHud(): HudSnapshot; dispose(): void;
+  renderNow(): void; screenshot(): string; getHud(): HudSnapshot;
+  runBenchmark(onProgress?: (p: BenchmarkProgress) => void): Promise<BenchmarkResult>;
+  cancelBenchmark(): void;
+  recordUiMs(ms: number): void;
+  dispose(): void;
 }
 
 export function createTownEngine(
@@ -84,6 +93,13 @@ export function createTownEngine(
   let livedIn: LivedInWorld | null = null;
   let traffic: TrafficSystem | null = null;
   let supplyVisuals: SupplyVisuals | null = null;
+  let matchVisuals: CricketMatchVisuals | null = null;
+  let zoneMgr: ZoneManager | null = null;
+  let farShells: FarBuildingShells | null = null;
+  let blockMerger: BlockMerger | null = null;
+  const benchmark = new RenderBenchmarkRunner();
+  const shellHiddenSet = new Set<string>();
+  let citizenSimMs = 0;
   let inspectedLabel: string | null = null; let inspectTimer = 0; let selectedNpcId: string | null = null;
   let timeSeconds = START_TIME_SECONDS;
   let elapsedSec = 0; let speed = 1; let paused = false; let orientationPaused = false;
@@ -91,6 +107,7 @@ export function createTownEngine(
   let lastSeason: SeasonName | '' = '';
   let lastActiveBId = '';
   let lastStepX = player.x; let lastStepZ = player.z; let stepAccum = 0;
+  let forcedWeatherName: WeatherCondition | null = null;
 
   const enableBuildingShadowCasters = (built: BuiltWorld | null, enable: boolean) => {
     if (!built) return;
@@ -124,7 +141,8 @@ export function createTownEngine(
     weatherVisuals.setQuality(q);
     townLife.setQuality(q);
     traffic?.setQuality(q);
-    camera.far = q === 'low' ? 190 : q === 'medium' ? 260 : 440; camera.updateProjectionMatrix();
+    // Keep camera.far at 650 so the radius-420 sky dome never clips; LodManager enforces per-quality draw distance!
+    camera.far = 650; camera.updateProjectionMatrix();
   };
 
   const hillColors: Record<SeasonName, string> = {
@@ -150,17 +168,31 @@ export function createTownEngine(
   const rebuildWorld = (seed: number) => {
     interior.dispose(); npcRenderer.dispose(); breakable?.dispose();
     livedIn?.dispose(); livedIn = null;
+    matchVisuals?.dispose(); matchVisuals = null;
     traffic?.dispose(); traffic = null;
     supplyVisuals?.dispose(); supplyVisuals = null;
+    blockMerger?.dispose(); blockMerger = null;
+    farShells?.dispose(); farShells = null;
+    zoneMgr?.dispose(); zoneMgr = null;
+    shellHiddenSet.clear();
     selectedNpcId = null; inspectedLabel = null; inspectTimer = 0;
     lastSeason = ''; lastActiveBId = '';
     plan = generateTown(seed); player = createPlayer(plan);
     lastStepX = player.x; lastStepZ = player.z; stepAccum = 0;
     const built = populateWorldGroup(worldGroup, plan, mats, renderEngine, weathering);
     builtWorld = built;
+    zoneMgr = createZoneManager(scene, plan);
+    const skipByB = new Map<string, Set<THREE.Object3D>>();
+    for (const dh of built.detailHandles) {
+      const s = new Set<THREE.Object3D>([dh.secondaryGroup]);
+      skipByB.set(dh.building.id, s);
+    }
+    farShells = createFarBuildingShells(scene, built.buildingRigs);
+    blockMerger = createBlockMerger(scene, built.buildingRigs, skipByB);
     interior = createInteriorRuntime(scene, built.doors, built.switches, built.cullEntries, mats);
     npcSim = createNpcSimulation(plan);
-    npcSim.cricket.attachStadium(built.stadium);
+    matchVisuals = createCricketMatchVisuals(built.stadium.group);
+    npcSim.cricket.attachStadium(built.stadium, (ev) => { if (ev.physics) matchVisuals?.triggerDelivery(ev.physics); });
     npcRenderer = createNpcRenderer(scene, npcSim, renderEngine, built.cullEntries);
     livedIn = buildLivedInWorld(plan, mats, worldGroup, npcSim.npcs);
     townLife.rebuild(livedIn.wirePerches, livedIn.chimneyTops);
@@ -168,6 +200,9 @@ export function createTownEngine(
     supplyVisuals = createSupplyVisuals(scene, resolveSupplyAnchors(plan));
     breakable = createBreakableEngine(scene, worldGroup, plan, built, interior, mats, renderEngine, (ev) => {
       npcSim.triggerPanic(ev.x, ev.z, ev.radius, ev.reason, ev.severity, ev.evictedBuildingId);
+    }, (damagedId) => {
+      blockMerger?.excludeBuilding(damagedId);
+      farShells?.setCollapsed(damagedId);
     });
     interior.setPowerChecker(() => breakable.isPowerAvailable());
     interior.setDoorSoundCallback((isOpen, dx, dz) => {
@@ -203,6 +238,8 @@ export function createTownEngine(
       lastActiveBId = activeId;
     }
 
+    const nowMs = () => renderEngine.stats.nowMs();
+    const tw0 = nowMs();
     const flash = weatherVisuals.update(
       dt, player.x, player.z, isInside, weather.state, sky.nightFactor,
       (intensity) => townAudio.playThunder(intensity),
@@ -222,20 +259,62 @@ export function createTownEngine(
     mats.updateWetness(weather.state.wetness);
     mats.updateWind(elapsedSec, weather.state.windKmh);
     weathering.update(Math.max(0, (timeSeconds - START_TIME_SECONDS) / DAY_DURATION_SECONDS), weather.state.wetness, cal.season);
+    const weatherMs = nowMs() - tw0;
 
+    const zone = zoneMgr?.update(camX, camZ) ?? 'town';
+    const clutterTier = renderEngine.clutter.update(dt, renderer.info.render.calls, {
+      setFlowersAndClutterVisible: (vis) => {
+        if (builtWorld) {
+          for (const fm of builtWorld.flowerMeshes) fm.visible = vis && zone === 'town';
+        }
+        livedIn?.setClutterVisible(vis && zone === 'town');
+      },
+      setSmokeAndBirdsVisible: (vis) => townLife.setLowShed(!vis || zone === 'stadium'),
+      setLampsAndWiresVisible: (vis) => {
+        if (builtWorld) {
+          for (const lm of builtWorld.lampMeshes) lm.visible = vis && zone === 'town';
+        }
+        livedIn?.setWiresVisible(vis && zone === 'town');
+      },
+      setFarRainAndPuddlesReduced: (reduced) => weatherVisuals.setLowShed(reduced),
+    });
+
+    const td0 = nowMs();
     renderEngine.beginFrame(camera);
+    if (farShells) {
+      farShells.update(camX, camZ, quality, activeB?.id ?? null, zone);
+      shellHiddenSet.clear();
+      for (const fe of farShells.entries) {
+        if (fe.isFar) shellHiddenSet.add(fe.building.id);
+        blockMerger?.setBuildingShellHidden(fe.building.id, fe.isFar);
+      }
+    }
+    blockMerger?.setActiveBuilding(activeB?.id ?? null);
+    blockMerger?.update(quality, zone);
+    const drawPreMs = nowMs() - td0;
+
+    const tc0 = nowMs();
     if (builtWorld) {
+      builtWorld.stadium.group.visible = zone === 'stadium';
+      builtWorld.propsGroup.visible = zone === 'town';
       for (const dh of builtWorld.detailHandles) {
-        if (dh.building.collapsed || quality === 'low') { dh.secondaryGroup.visible = false; continue; }
+        if (zone === 'stadium' || dh.building.collapsed || quality === 'low' || shellHiddenSet.has(dh.building.id)) {
+          dh.secondaryGroup.visible = false; continue;
+        }
         const dx = dh.building.x - camX;
         const dz = dh.building.z - camZ;
         const tier = renderEngine.lod.classify(dx * dx + dz * dz, true);
         dh.secondaryGroup.visible = quality === 'high' ? tier <= 1 : tier === 0;
       }
-      updateStadiumRuntime(builtWorld.stadium, dt, elapsedSec, breakable.powerOnline, quality, player.x, player.z);
+      if (zone === 'stadium') {
+        updateStadiumRuntime(builtWorld.stadium, dt, elapsedSec, breakable.powerOnline, quality, player.x, player.z);
+        matchVisuals?.update(dt, quality);
+      }
     }
+    const cricketMs = nowMs() - tc0;
 
     townLife.update(dt, elapsedSec, player.x, player.z, isInside, weather.state, cal.season, sky.nightFactor, camX, camY, camZ);
+    const ttr0 = nowMs();
     const trafficStats = traffic?.update(
       dt, player.x, player.z, isInside, npcSim.npcs, weather.state, sky.nightFactor,
       {
@@ -243,8 +322,10 @@ export function createTownEngine(
         classifyLod: (distSq) => renderEngine.lod.classify(distSq, true),
       },
     ) ?? { visible: 0, culled: 0 };
+    const trafficMs = nowMs() - ttr0;
 
-    // Distance-based footsteps on road, grass, or indoor floor
+    // Distance-based footsteps and spatial sound update
+    const ta0 = nowMs();
     if (!orientationPaused) {
       const moved = Math.hypot(player.x - lastStepX, player.z - lastStepZ);
       lastStepX = player.x; lastStepZ = player.z;
@@ -257,7 +338,6 @@ export function createTownEngine(
           townAudio.playFootstep(surface);
         }
       }
-      // Count nearby outdoor citizens for crowd murmur
       let nearbyNpcCount = 0;
       let nearestNpcDist = 999;
       const npcs = npcSim.npcs;
@@ -281,16 +361,32 @@ export function createTownEngine(
         nearestVehicle: traffic?.nearestVehicle(player.x, player.z) ?? null,
       });
     }
+    const audioMs = nowMs() - ta0;
 
-    renderEngine.update(camera, activeB, player.x, player.z, player.yaw);
+    const td1 = nowMs();
+    renderEngine.update(camera, activeB, player.x, player.z, player.yaw, zone, shellHiddenSet);
     interior.update(dt, activeB, player.x, player.z, player.yaw, player.floor, breakable.powerOnline ? sky.nightFactor : 0, true);
+    const drawCullMs = nowMs() - td1;
+
+    const tci0 = nowMs();
     npcRenderer.update(camera, elapsedSec, activeB?.id ?? null);
+    const citizensMs = citizenSimMs + (nowMs() - tci0);
+    citizenSimMs = 0;
+
     renderEngine.reportActors(trafficStats.visible, trafficStats.culled, npcRenderer.visibleCount, npcRenderer.culledCount);
     supplyVisuals?.update(
       activeB?.id ?? null, npcSim.npcs, npcSim.supply, camX, camZ,
       (x, y, z, r) => renderEngine.isSphereVisible(x, y, z, r),
     );
+    const td2 = nowMs();
     renderer.render(scene, camera);
+    const drawingMs = drawPreMs + drawCullMs + (nowMs() - td2);
+
+    renderEngine.stats.recordSplits(drawingMs, citizensMs, trafficMs, weatherMs, audioMs, cricketMs);
+    renderEngine.stats.setEngineExtras(
+      zone, clutterTier, npcRenderer.instancedSeatedCount,
+      blockMerger?.mergedMeshCount ?? 0, farShells?.activeShellCount ?? 0,
+    );
     renderEngine.recordRender(Math.max(0.0001, dt), renderer);
   };
   if (!isSoftGl) renderer.compile(scene, camera);
@@ -301,6 +397,22 @@ export function createTownEngine(
     camera.updateProjectionMatrix(); renderer.setSize(Math.max(1, mount.clientWidth), Math.max(1, mount.clientHeight), false);
   };
   window.addEventListener('resize', onResize);
+
+  const benchmarkHost: BenchmarkHost = {
+    getState: () => ({
+      x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch, floor: player.floor,
+      paused, quality, weather: forcedWeatherName, width: mount.clientWidth, height: mount.clientHeight,
+    }),
+    setCamera: (x, z, yaw, pitch) => { player.x = x; player.y = 0; player.floor = 0; player.z = z; player.yaw = yaw; player.pitch = pitch; },
+    setWeather: (c) => { forcedWeatherName = c; weather.forceWeather(c); weather.update(timeSeconds, 1.5, 0); if (c) weather.snapToTime(timeSeconds); shadowDirty = true; },
+    setPaused: (p) => { paused = p; },
+    restoreState: (s) => {
+      player.x = s.x; player.y = s.y; player.z = s.z; player.yaw = s.yaw; player.pitch = s.pitch; player.floor = s.floor;
+      paused = s.paused; forcedWeatherName = s.weather;
+      weather.forceWeather(s.weather); weather.update(timeSeconds, 1.5, 0); shadowDirty = true;
+    },
+    getStats: () => renderEngine.getStats(),
+  };
 
   let lastTs = performance.now();
   const tick = () => {
@@ -316,9 +428,9 @@ export function createTownEngine(
       weather.update(timeSeconds, dt, gameDt);
       const cal = getCalendarSnapshot(timeSeconds);
 
-      // Substep movement & physics if frame dt > 0.05s so walking/collisions never tunnel
       const substeps = dt > 0.05 ? Math.min(5, Math.ceil(dt / 0.04)) : 1;
       const subDt = dt / substeps;
+      const tcSim0 = renderEngine.stats.nowMs();
       for (let i = 0; i < substeps; i++) {
         stepPlayer(player, plan, subDt);
         npcSim.stepPhysics(player, subDt);
@@ -328,8 +440,10 @@ export function createTownEngine(
         isSunday: cal.isSunday, isRaining: weather.state.isRaining, rainIntensity: weather.state.rainIntensity,
         weekdayIndex: cal.weekdayIndex, dayIndex: cal.totalDayIndex, year: cal.year, powerOnline: breakable.powerOnline,
       }, timeSeconds);
+      citizenSimMs += renderEngine.stats.nowMs() - tcSim0;
       breakable.update(dt);
     }
+    if (benchmark.running) benchmark.step(benchmarkHost, now);
     renderNow(orientationPaused ? 0 : dt);
     rs.schedule(tick, () => disposed);
   };
@@ -377,6 +491,7 @@ export function createTownEngine(
     setPaused: (p) => { paused = p; }, setOrientationPaused: (p) => { orientationPaused = p; },
     setTool: (t) => { breakable.setTool(t); },
     forceWeather: (c) => {
+      forcedWeatherName = c;
       weather.forceWeather(c);
       weather.update(timeSeconds, 1.5, 0);
       if (c) weather.snapToTime(timeSeconds);
@@ -418,10 +533,15 @@ export function createTownEngine(
       plan, player, interior, renderEngine, sky, npcSim, selectedNpcId, timeSeconds, speed,
       paused || orientationPaused, inspectedLabel, breakable, getCalendarSnapshot(timeSeconds), weather.state,
     ),
+    runBenchmark: (onProgress) => benchmark.start(benchmarkHost, onProgress),
+    cancelBenchmark: () => benchmark.cancel(benchmarkHost),
+    recordUiMs: (ms) => renderEngine.stats.recordUiMs(ms),
     dispose: () => {
       disposed = true; window.removeEventListener('resize', onResize);
+      benchmark.cancel(benchmarkHost);
+      zoneMgr?.dispose(); farShells?.dispose(); blockMerger?.dispose();
       renderEngine.resetScene(); npcRenderer.dispose(); breakable.dispose(); interior.dispose();
-      livedIn?.dispose(); townLife.dispose(); traffic?.dispose(); supplyVisuals?.dispose();
+      livedIn?.dispose(); matchVisuals?.dispose(); townLife.dispose(); traffic?.dispose(); supplyVisuals?.dispose();
       weatherVisuals.dispose(); weathering.dispose(); townAudio.dispose(); mats.dispose(); sky.dispose(); rs.dispose();
     },
   };

@@ -1,12 +1,12 @@
 # Vij Town — Changelog
 
-> **Current Release:** `v0.7.2` (2026-12-25) · **Scope:** Live Cricket Match Engine + Sky Clipping Fix + NPC Brain Match-Day Scheduler
+> **Current Release:** `v0.8.0` (2026-12-26) · **Scope:** Render Engine 3.0 (7-Bucket Profiler, Automatic Zones, Break-Safe Block Merging, Painted-Window Shells, Instanced Crowd, Low Clutter Budget & Camera Benchmark)
 >
-> **Quick Jump:** [Version Index](#version-index) · [Documentation](#engine--system-documentation) · [Release Template](#future-release-format) · [Latest Release (`0.7.2`)](#072--2026-12-25)
+> **Quick Jump:** [Version Index](#version-index) · [Documentation](#engine--system-documentation) · [Release Template](#future-release-format) · [Latest Release (`0.8.0`)](#080--2026-12-26)
 
 A complete, chronological record of changes to **Vij Town**, written for both **players** (what is new, improved, or fixed in the town) and **developers / testers** (affected engines, systems, and source modules).
 
-All historical entries below (`0.1.0` → `0.7.2`) are preserved permanently in reverse chronological order.
+All historical entries below (`0.1.0` → `0.8.0`) are preserved permanently in reverse chronological order.
 
 ---
 
@@ -14,6 +14,8 @@ All historical entries below (`0.1.0` → `0.7.2`) are preserved permanently in 
 
 | Version | Date | Primary Focus | Key Engines & Systems |
 | --- | --- | --- | --- |
+| [`0.8.0`](#080--2026-12-26) | 2026-12-26 | Render Engine 3.0: profiler splits, Town/Stadium zones, block merging, painted-window shells, instanced crowd & benchmark | Render 3.0, LOD, UI, Headless |
+| [`0.7.3`](#073--2026-12-26) | 2026-12-26 | Cricket Engine Milestone 2 complete: 3D ball physics, live bat/bowl UI, Vij Bank debt, Coach AI & IndexedDB archive | Cricket 1.3, Economy, Supercomputer, UI |
 | [`0.7.2`](#072--2026-12-25) | 2026-12-25 | Live Cricket Match Engine (ball-by-ball, crowd AI, records), NPC Brain match-day update & sky dome fix | Cricket 1.2, NPC Brain, Sky |
 | [`0.7.1`](#071--2026-12-25) | 2026-12-25 | Cricket Engine 1.1: removed stadium mountain, real stand/wall/prop physics & furnished booths | Cricket 1.1, Collision, World Gen |
 | [`0.7.0`](#070--2026-12-25) | 2026-12-25 | Cricket Engine 1.0 Milestone 1: 100-seat Stadium, 2-floor Board HQ, 75 citizens, Town Map | Cricket 1.0, World Gen, NPC 1.0, Map |
@@ -101,6 +103,33 @@ Also add a matching row at the top of the **Version Index** table above linking 
 ---
 
 ## Release History
+
+### `0.8.0` — 2026-12-26
+
+#### Added
+- **7-Bucket Frame Profiler (`renderStats.ts`, `renderStatsTypes.ts`, `RenderDebugOverlay.tsx`):** F3 debug panel now shows real-time ms bars for `Drawing`, `Citizens`, `Traffic`, `Weather`, `Audio`, `Cricket`, and `UI`, plus draw calls, triangles, GPU/JS memory counts (`geometries`, `textures`, heap MB), active zone, Low clutter tier, merged blocks, far shells, and instanced crowd counts.
+- **Camera-Path Benchmark (`renderBenchmark.ts`, `renderBenchmarkTypes.ts`, `BenchmarkSection.tsx`):** Deterministic Town → Approach → Stadium sweep in both Clear and Rain weather returning average/lowest FPS, draw calls, triangles, and frame splits. Accessible from Settings (**Run Benchmark** with live progress & cancel) and `window.game.benchmark()`.
+- **Automatic Town / Stadium Zones (`zoneManager.ts`):** Distance swap with hysteresis (`z=102 / z=88`) between full Town and full Cricket Stadium precincts, rendering lightweight color-matched skyline/bowl backdrops for the opposite zone.
+- **Break-Safe Block Merging (`blockMerger.ts`, `blockMergePrep.ts`):** Merges static exterior meshes per street block by material on Low and Medium while excluding interiors/doors; damaging or collapsing a building restores its real meshes immediately for full collapse and debris physics.
+- **Painted-Window Far Building Shells (`farBuildingShells.ts`, `farFacadeTexture.ts`):** Swaps distant buildings on Low/Medium to simple box/roof shells textured with locally cached procedural window facades matching each building's real wall, trim, and roof colors.
+- **Instanced Seated Crowd (`instancedCrowd.ts`, `npcRenderer.ts`):** Draws seated cricket stadium spectators in 4 GPU-instanced batches (`torso`, `head`, `hair`, `legs`) colored per real citizen, preserving tap inspection.
+- **Actor LOD Tick Throttling (`npcRenderer.ts`, `trafficSystem.ts`, `townLife.ts`):** Near actors animate every frame; mid/far citizens, vehicles, and pets throttle animation/yield scans with zero change to routes, schedules, lives, or match outcomes.
+- **Low Draw-Call Budget Controller (`clutterBudget.ts`):** Automatically sheds non-essential clutter on Low in priority order (flowers & street clutter → chimney smoke & far birds → distant lamps & wires → far rain & puddles) to stay near ~100 draw calls. High keeps all detail uncompromised.
+
+#### Fixed
+- **Sky Dome Clipping on Low/Medium (`engine.ts`, `lodManager.ts`):** Kept `camera.far = 650` so the radius-420 sky dome never clips white on Low (`190`) or Medium (`260`), while enforcing per-quality object draw distances inside `LodManager`.
+
+---
+
+### `0.7.3` — 2026-12-26
+
+#### Added
+- **3D Live Ball Physics & Umpire Signals (`cricketPhysics.ts`, `cricketMatchVisuals.ts`):** Every delivery calculates deterministic pitch bounce coords, swing, spin, speed, shot landing vector, loft, and umpire signal (`FOUR!`, `SIX!`, `OUT!`, `WIDE`, `NO BALL`), animated on the pitch with zero extra dynamic lights.
+- **Jump-In Live Batting & Bowling (`CricketPlayBar.tsx`, `engine.ts`, `App.tsx`):** Touch-friendly stadium match bar letting players switch **Watch / Bat / Bowl**, pick shot direction (`Straight / Off / Leg / Loft`) or bowling line & length (`Off / Stumps / Leg` + `Yorker / Good / Short`), play each delivery, or **Skip** to the result.
+- **Vij Cricket Board Economy & Vij Bank Debt (`cricketEconomy.ts`, `cricketEconomyTypes.ts`):** Independent treasury ledger tracking tickets, merch sales, Vijtech sponsorship, salaries, facility upkeep, prize payouts, automatic Vij Bank credit line draws on deficit, daily loan interest, auto-repayment, and `auditBoardTreasury()` verification.
+- **Coach Data Planning, Contracts & Injuries (`cricketCoach.ts`):** Career stats, contract match counters, daily fitness recovery, minor fatigue injury logs, and data-backed Coach batting/bowling orders gated by `GJ Electricity`.
+- **IndexedDB Vij Supercomputer Archive (`cricketSupercomputerDb.ts`):** Per-seed local persistence for full treasury ledger, player careers, per-format records (`T3 / T5 / T8 / T10`), attendance/injury logs, and recent ball shot/pitch maps — blackout-safe (never erased when power fails).
+- **Full Headless API (`headlessCricket.ts`, `headlessApi.ts`):** Added `cricketFixtures()`, `cricketLive()`, `cricketRecords()`, `skipToMatch()`, `simulateYear()`, and `playBall(input)`.
 
 ### `0.7.2` — 2026-12-25
 
