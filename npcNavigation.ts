@@ -22,6 +22,9 @@ export function resolveDestinationCoords(
     const b = buildingMap.get(npc.workId);
     if (b && !b.collapsed) return { x: b.door.approachX, z: b.door.approachZ, buildingId: b.id };
   }
+  if (npc.targetKind === 'stadium') {
+    return { x: npc.targetX, z: npc.targetZ, buildingId: null };
+  }
   if (npc.targetKind === 'mart') {
     const b = buildingMap.get('vij_mart');
     if (b && !b.collapsed) return { x: b.door.approachX, z: b.door.approachZ, buildingId: b.id };
@@ -80,6 +83,9 @@ export function planNpcPath(
 
   const outPts = findPath(nav, startX, startZ, npc.targetX, npc.targetZ) ?? [{ x: npc.targetX, z: npc.targetZ }];
   const combined = [...exitPts, ...outPts.map((p) => ({ x: p.x, z: p.z, y: 0, floor: 0 }))];
+  if (npc.targetKind === 'stadium' && npc.targetY !== undefined && combined.length > 0) {
+    combined[combined.length - 1] = { x: npc.targetX, z: npc.targetZ, y: npc.targetY, floor: 0 };
+  }
   if (extraLoop && extraLoop.length > 0) combined.push(...extraLoop);
 
   if (npc.targetBuildingId) {

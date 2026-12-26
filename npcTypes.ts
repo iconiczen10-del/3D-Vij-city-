@@ -6,7 +6,7 @@ export type NpcPersonality =
 
 export type NpcActivity =
   | 'sleep' | 'eat' | 'work' | 'socialize' | 'leisure' | 'shop'
-  | 'commute' | 'idle' | 'flee' | 'sit_bench' | 'jog' | 'park_walk' | 'stumble';
+  | 'commute' | 'idle' | 'flee' | 'sit_bench' | 'jog' | 'park_walk' | 'stumble' | 'spectate' | 'cricket_duty';
 
 export type NpcPose =
   | 'stand' | 'walk' | 'sleep' | 'sit' | 'work' | 'eat' | 'shop' | 'chat' | 'jog' | 'stumble' | 'flee';
@@ -80,7 +80,7 @@ export interface NpcAgent {
   activity: NpcActivity;
   intendedActivity: NpcActivity;
   activityTimer: number; // game-hours remaining before forced re-eval
-  targetKind: 'home' | 'work' | 'square' | 'park' | 'mart' | 'npc';
+  targetKind: 'home' | 'work' | 'square' | 'park' | 'mart' | 'npc' | 'stadium';
   targetBuildingId: string | null;
   targetX: number;
   targetZ: number;

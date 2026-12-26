@@ -8,7 +8,10 @@ export type FurnitureKind =
   | 'studentDesk' | 'chalkboard' | 'bookcase'
   | 'hospitalBed' | 'ivStand' | 'privacyScreen' | 'receptionDesk'
   | 'officeDesk' | 'conferenceTable' | 'execDesk' | 'workbench'
-  | 'controlConsole' | 'breakerRack' | 'waitingBench';
+  | 'controlConsole' | 'breakerRack' | 'waitingBench'
+  | 'trophyCabinet' | 'jerseyDisplay' | 'milestoneBatRack' | 'displayPlinth'
+  | 'bigScreen' | 'bowlingMachine' | 'indoorNetCage' | 'helmetRack'
+  | 'gymRack' | 'serverRack' | 'coolingUnit';
 
 export type FurnitureAnchorRole = 'sleep' | 'work' | 'eat' | 'shop' | 'leisure';
 

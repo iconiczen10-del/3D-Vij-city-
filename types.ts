@@ -3,7 +3,7 @@ import type { BuildingInteriorData } from './interiorTypes';
 import type { NpcInspectorSnapshot } from './npcTypes';
 import type { RenderStatsSnapshot } from './renderStats';
 export type QualityLevel = 'low' | 'medium' | 'high';
-export type BuildingCategory = 'home' | 'shop' | 'bank' | 'school' | 'hospital' | 'office' | 'industrial' | 'utility' | 'municipal';
+export type BuildingCategory = 'home' | 'shop' | 'bank' | 'school' | 'hospital' | 'office' | 'industrial' | 'utility' | 'municipal' | 'cricket';
 export type RoofType = 'gable' | 'hip' | 'flat' | 'sawtooth' | 'pediment';
 export type Facing = 'N' | 'S' | 'E' | 'W';
 export type WallStyle = 'brick' | 'plaster' | 'concrete' | 'panel' | 'stone';

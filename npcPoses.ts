@@ -16,7 +16,7 @@ export function resolveNpcPose(npc: NpcAgent): NpcPose {
   if (npc.pose && !npc.isMoving) return npc.pose;
   if (npc.isMoving) return npc.activity === 'jog' ? 'jog' : 'walk';
   const map: Partial<Record<NpcAgent['activity'], NpcPose>> = {
-    sleep: 'sleep', sit_bench: 'sit', work: 'work', eat: 'eat',
+    sleep: 'sleep', sit_bench: 'sit', spectate: 'sit', work: 'work', cricket_duty: 'work', eat: 'eat',
     shop: 'shop', socialize: 'chat', jog: 'jog', stumble: 'stumble',
   };
   return map[npc.activity] ?? 'stand';

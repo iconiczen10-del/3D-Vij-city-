@@ -1,5 +1,6 @@
 // furniturePlanner.ts — Exclusion-zone checker and deterministic furniture placement planner per building
 import { furnishCivicRoom } from './furnitureCivic';
+import { furnishCricketRoom } from './furnitureCricket';
 import { furnishHomeRoom, type PlaceFn } from './furnitureHome';
 import type { ExclusionRect, FurnitureCollider, FurnitureItemData, FurniturePlanResult, RoomAnchor } from './furnitureTypes';
 import type { DoorObjectData, RoomData, StairFlightData } from './interiorTypes';
@@ -71,6 +72,7 @@ export function planBuildingFurniture(
 
   for (const rm of rooms) {
     if (b.category === 'home') furnishHomeRoom(rm, rng, place);
+    else if (b.category === 'cricket') furnishCricketRoom(rm, rng, place);
     else furnishCivicRoom(b.category, rm, rng, place);
   }
   return { items, colliders, anchors };

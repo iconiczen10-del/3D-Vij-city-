@@ -1,4 +1,5 @@
 // mapLandmarks.ts — Zone and bus-stop landmark metadata for interactive map cards and markers
+import { STADIUM_BOUNDS, STADIUM_CENTER, STADIUM_PARKING_BOUNDS } from './cricketConfig';
 import type { BusStop } from './livedInWorld';
 import { EAST_PARK_BOUNDS, MARKET_BOUNDS, PWD_YARD_BOUNDS, VMC_PARKING_BOUNDS } from './townExpansionConfig';
 import type { TownPlan } from './types';
@@ -23,6 +24,7 @@ const STOP_NAMES: Record<string, string> = {
   stop_square_n: 'Central Square North Stop',
   stop_west: 'West Main St Stop',
   stop_east: 'East Main St Stop',
+  stop_stadium: 'Cricket Stadium Stop',
 };
 
 export function buildMapLandmarks(plan: TownPlan, busStops: BusStop[]): MapLandmarkInfo[] {
@@ -68,6 +70,18 @@ export function buildMapLandmarks(plan: TownPlan, busStops: BusStop[]): MapLandm
       minX: VMC_PARKING_BOUNDS.minX, maxX: VMC_PARKING_BOUNDS.maxX, minZ: VMC_PARKING_BOUNDS.minZ, maxZ: VMC_PARKING_BOUNDS.maxZ,
       description: 'Municipal visitor and service parking beside Vij Municipal Corp. HQ.',
       details: ['Direct Civic Ave access'],
+    },
+    {
+      id: 'lm_stadium', name: 'Vij Cricket Stadium', kind: 'park', x: STADIUM_CENTER.x, z: STADIUM_CENTER.z, radius: 28,
+      minX: STADIUM_BOUNDS.minX, maxX: STADIUM_BOUNDS.maxX, minZ: STADIUM_BOUNDS.minZ, maxZ: STADIUM_BOUNDS.maxZ,
+      description: '100-seat 4-a-side cricket stadium with oval turf outfield, pavilion dressing rooms, floodlights, scoreboard, and outdoor nets.',
+      details: ['100 real seats (4 stands × 25)', 'Covered Main Stand & Pavilion', 'Fixtures: Wed & Sat 5:00 PM'],
+    },
+    {
+      id: 'lm_stadium_parking', name: 'Stadium Parking Bay', kind: 'parking', x: -31, z: 117, radius: 8,
+      minX: STADIUM_PARKING_BOUNDS.minX, maxX: STADIUM_PARKING_BOUNDS.maxX, minZ: STADIUM_PARKING_BOUNDS.minZ, maxZ: STADIUM_PARKING_BOUNDS.maxZ,
+      description: 'Spectator and team parking west of the main stadium gate.',
+      details: ['Direct Stadium Frontage Rd access'],
     },
   ];
   for (const st of busStops) {

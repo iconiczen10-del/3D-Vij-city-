@@ -1,4 +1,5 @@
 // minimap.ts — Compact light-theme 2D canvas minimap matching the interactive full town map palette
+import { STADIUM_CENTER, STADIUM_OVAL, STADIUM_PARKING_BOUNDS } from './cricketConfig';
 import { CATEGORY_STYLES, MAP_COLORS } from './mapCatalog';
 import { EAST_PARK_BOUNDS, MARKET_BOUNDS, PWD_YARD_BOUNDS, VMC_PARKING_BOUNDS } from './townExpansionConfig';
 import type { VehicleMapSnapshot } from './trafficSystem';
@@ -48,6 +49,11 @@ export function drawMinimap(
   drawZone(plan.yard, MAP_COLORS.yard, MAP_COLORS.yardBorder);
   drawZone(PWD_YARD_BOUNDS, MAP_COLORS.yard, MAP_COLORS.yardBorder);
   drawZone(VMC_PARKING_BOUNDS, '#e0e3e7');
+  drawZone(STADIUM_PARKING_BOUNDS, '#e0e3e7');
+  ctx.fillStyle = '#9fd196'; ctx.strokeStyle = '#6da664'; ctx.lineWidth = 0.8;
+  ctx.beginPath(); ctx.ellipse(mx(STADIUM_CENTER.x), mz(STADIUM_CENTER.z), STADIUM_OVAL.rx * scale, STADIUM_OVAL.rz * scale, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#d4bc92';
+  ctx.fillRect(mx(STADIUM_CENTER.x) - 1, mz(STADIUM_CENTER.z) - Math.max(1.5, 10 * scale), 2, Math.max(3, 20 * scale));
 
   ctx.fillStyle = MAP_COLORS.water;
   ctx.beginPath();

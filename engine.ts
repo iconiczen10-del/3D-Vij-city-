@@ -5,6 +5,8 @@ import type { ToolMode } from './breakableTypes';
 import { createWeatheringMaterials } from './buildingWeathering';
 import { populateWorldGroup, type BuiltWorld } from './buildWorld';
 import { getCalendarSnapshot, type CalendarSnapshot, type SeasonName } from './calendarSystem';
+import { findNearestCricketInteractable, updateStadiumRuntime } from './cricketInteractables';
+import type { StadiumRuntime } from './cricketTypes';
 import { buildHudSnapshot } from './engineHud';
 import { createRenderSetup } from './engineRender';
 import { findContainingBuilding } from './floorHeight';
@@ -45,6 +47,7 @@ export interface TownEngine {
   setAudioSettings(partial: Partial<AudioSettings>): void;
   getVehicles(): VehicleMapSnapshot[];
   getBusStops(): BusStop[];
+  getStadium(): StadiumRuntime | null;
   tapAt(ndcX: number, ndcY: number): string | null;
   clearSelectedNpc(): void; regenerate(seed: number): void;
   advanceTime(seconds: number): void; skipDays(days: number): void;
@@ -61,7 +64,7 @@ export function createTownEngine(
   let shadowsEnabled = !isSoftGl && initialQuality !== 'low';
   let shadowDirty = true;
   const scene = new THREE.Scene(); scene.environment = rs.envTex;
-  const camera = new THREE.PerspectiveCamera(64, Math.max(1, mount.clientWidth) / Math.max(1, mount.clientHeight), 0.12, 320);
+  const camera = new THREE.PerspectiveCamera(64, Math.max(1, mount.clientWidth) / Math.max(1, mount.clientHeight), 0.12, 650);
   camera.rotation.order = 'YXZ';
   const mats = createMaterialLib(rs.aniso);
   const sky = createSkySystem(scene, shadowsEnabled);
@@ -157,6 +160,7 @@ export function createTownEngine(
     builtWorld = built;
     interior = createInteriorRuntime(scene, built.doors, built.switches, built.cullEntries, mats);
     npcSim = createNpcSimulation(plan);
+    npcSim.cricket.attachStadium(built.stadium);
     npcRenderer = createNpcRenderer(scene, npcSim, renderEngine, built.cullEntries);
     livedIn = buildLivedInWorld(plan, mats, worldGroup, npcSim.npcs);
     townLife.rebuild(livedIn.wirePerches, livedIn.chimneyTops);
@@ -228,6 +232,7 @@ export function createTownEngine(
         const tier = renderEngine.lod.classify(dx * dx + dz * dz, true);
         dh.secondaryGroup.visible = quality === 'high' ? tier <= 1 : tier === 0;
       }
+      updateStadiumRuntime(builtWorld.stadium, dt, elapsedSec, breakable.powerOnline, quality, player.x, player.z);
     }
 
     townLife.update(dt, elapsedSec, player.x, player.z, isInside, weather.state, cal.season, sky.nightFactor, camX, camY, camZ);
@@ -319,7 +324,10 @@ export function createTownEngine(
         npcSim.stepPhysics(player, subDt);
       }
       npcSim.setPowerOnline(breakable.powerOnline);
-      npcSim.step(gameDt, dt, cal.timeOfDay01, { isSunday: cal.isSunday, isRaining: weather.state.isRaining }, timeSeconds);
+      npcSim.step(gameDt, dt, cal.timeOfDay01, {
+        isSunday: cal.isSunday, isRaining: weather.state.isRaining, rainIntensity: weather.state.rainIntensity,
+        weekdayIndex: cal.weekdayIndex, dayIndex: cal.totalDayIndex, year: cal.year, powerOnline: breakable.powerOnline,
+      }, timeSeconds);
       breakable.update(dt);
     }
     renderNow(orientationPaused ? 0 : dt);
@@ -338,7 +346,10 @@ export function createTownEngine(
       weather.update(timeSeconds, stepSec, stepSec);
       const cal = getCalendarSnapshot(timeSeconds);
       npcSim.setPowerOnline(breakable.powerOnline);
-      npcSim.step(stepSec, stepSec, cal.timeOfDay01, { isSunday: cal.isSunday, isRaining: weather.state.isRaining }, timeSeconds);
+      npcSim.step(stepSec, stepSec, cal.timeOfDay01, {
+        isSunday: cal.isSunday, isRaining: weather.state.isRaining, rainIntensity: weather.state.rainIntensity,
+        weekdayIndex: cal.weekdayIndex, dayIndex: cal.totalDayIndex, year: cal.year, powerOnline: breakable.powerOnline,
+      }, timeSeconds);
       npcSim.stepPhysics(null, stepSec);
       rem -= stepSec;
     }
@@ -377,6 +388,7 @@ export function createTownEngine(
     setAudioSettings: (partial) => townAudio.setSettings(partial),
     getVehicles: () => traffic?.getSnapshots() ?? [],
     getBusStops: () => livedIn?.busStops ?? [],
+    getStadium: () => builtWorld?.stadium ?? null,
     tapAt: (nx, ny) => {
       breakable.unlockAudio(); townAudio.unlock();
       if (breakable.tool !== 'hand') {
@@ -386,8 +398,14 @@ export function createTownEngine(
       }
       const hit = interior.tapRaycast(nx, ny, camera, player.x, player.z, player.floor); if (hit) { inspectedLabel = null; return hit; }
       const npcId = npcRenderer.raycastNpc(nx, ny, camera, player.x, player.z); if (npcId) { selectedNpcId = npcId; inspectedLabel = null; return `npc:${npcId}`; }
-      const label = raycastFurniture(breakable.furnitureHits, nx, ny, camera, findContainingBuilding(plan, player.x, player.z)?.id ?? null, player.x, player.z, player.floor);
+      const activeBId = findContainingBuilding(plan, player.x, player.z)?.id ?? null;
+      const label = raycastFurniture(breakable.furnitureHits, nx, ny, camera, activeBId, player.x, player.z, player.floor);
       if (label) { inspectedLabel = label; inspectTimer = 4.0; return `furniture:${label}`; }
+      const ci = findNearestCricketInteractable(builtWorld?.stadium ?? null, player.x, player.z, player.floor, activeBId, 4.0);
+      if (ci) {
+        const msg = ci.onUse ? ci.onUse() : ci.story;
+        inspectedLabel = `${ci.label}: ${msg}`; inspectTimer = 4.8; return `cricket:${ci.id}`;
+      }
       inspectedLabel = null; return null;
     },
     clearSelectedNpc: () => { selectedNpcId = null; },

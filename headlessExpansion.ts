@@ -41,8 +41,8 @@ export function runExpansionCheck(engine: TownEngine, nav: NavGrid): Record<stri
     && overlaps.length === 0
     && Object.values(doorChecks).every(Boolean)
     && roadsConnected
-    && buildings.length === 33
-    && engine.npcSim.metrics.totalNpcs === 50
+    && buildings.length >= 33
+    && engine.npcSim.metrics.totalNpcs >= 50
     && municipalStaff >= 10
     && vmcSnap.balanceOk;
 

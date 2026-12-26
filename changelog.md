@@ -1,12 +1,12 @@
 # Vij Town — Changelog
 
-> **Current Release:** `v0.6.0` (2026-12-25) · **Scope:** 33 enterable buildings · 171 furnished rooms · 50 autonomous citizens · 100% local & offline-ready
+> **Current Release:** `v0.7.2` (2026-12-25) · **Scope:** Live Cricket Match Engine + Sky Clipping Fix + NPC Brain Match-Day Scheduler
 >
-> **Quick Jump:** [Version Index](#version-index) · [Documentation](#engine--system-documentation) · [Release Template](#future-release-format) · [Latest Release (`0.6.0`)](#060--2026-12-25)
+> **Quick Jump:** [Version Index](#version-index) · [Documentation](#engine--system-documentation) · [Release Template](#future-release-format) · [Latest Release (`0.7.2`)](#072--2026-12-25)
 
 A complete, chronological record of changes to **Vij Town**, written for both **players** (what is new, improved, or fixed in the town) and **developers / testers** (affected engines, systems, and source modules).
 
-All historical entries below (`0.1.0` → `0.6.0`) are preserved permanently in reverse chronological order.
+All historical entries below (`0.1.0` → `0.7.2`) are preserved permanently in reverse chronological order.
 
 ---
 
@@ -14,6 +14,9 @@ All historical entries below (`0.1.0` → `0.6.0`) are preserved permanently in 
 
 | Version | Date | Primary Focus | Key Engines & Systems |
 | --- | --- | --- | --- |
+| [`0.7.2`](#072--2026-12-25) | 2026-12-25 | Live Cricket Match Engine (ball-by-ball, crowd AI, records), NPC Brain match-day update & sky dome fix | Cricket 1.2, NPC Brain, Sky |
+| [`0.7.1`](#071--2026-12-25) | 2026-12-25 | Cricket Engine 1.1: removed stadium mountain, real stand/wall/prop physics & furnished booths | Cricket 1.1, Collision, World Gen |
+| [`0.7.0`](#070--2026-12-25) | 2026-12-25 | Cricket Engine 1.0 Milestone 1: 100-seat Stadium, 2-floor Board HQ, 75 citizens, Town Map | Cricket 1.0, World Gen, NPC 1.0, Map |
 | [`0.6.0`](#060--2026-12-25) | 2026-12-25 | Clickable light-theme Town Map & HUD transparency/size/hide settings | UI & HUD, Town Engine, Traffic |
 | [`0.5.0`](#050--2026-12-25) | 2026-12-25 | Render Engine v2.0 (native DPR, spatial grid, LOD, dirty-checked shadows, 30/60 FPS) | Render v2.0, Town Engine, UI & HUD |
 | [`0.4.0`](#040--2026-12-25) | 2026-12-25 | Vij Municipal Corporation (VMC), East district expansion (33 buildings, 50 citizens) | World Gen, Interiors, NPC 1.0, UI |
@@ -46,6 +49,7 @@ All historical entries below (`0.1.0` → `0.6.0`) are preserved permanently in 
 | Render Engine v2.0 | [`render-engine.md`](./render-engine.md) | `renderEngine.ts` | `0.5.0` |
 | NPC Engine 1.0 | [`npc-engine.md`](./npc-engine.md) | `npcSimulation.ts` | `0.1.8` |
 | Breakable Engine v1.0 | [`breakable-engine.md`](./breakable-engine.md) | `breakableEngine.ts` | `0.1.8` |
+| Cricket Engine 1.1 | [`cricket-engine.md`](./cricket-engine.md) | `buildCricketStadium.ts`, `buildStadiumBoothInterior.ts`, `floorHeight.ts` | `0.7.1` |
 
 ### 10 Core Supporting Systems
 
@@ -97,6 +101,51 @@ Also add a matching row at the top of the **Version Index** table above linking 
 ---
 
 ## Release History
+
+### `0.7.2` — 2026-12-25
+
+#### Added
+- **Live Cricket Match Engine (`cricketMatchTypes.ts`, `cricketMatchSetup.ts`, `cricketMatchEngine.ts`, `cricketRecords.ts`, `cricketSimulation.ts`):** Deterministic ball-by-ball 4-a-side simulator (toss, skill/form bias, wides/no-balls, bowled/caught/lbw/run-out, max bowler overs, keeper no-bowl rule, rain delays/reduced overs, super over on tie, rotating `T3 / T5 / T8 / T10` Wed & Sat 17:00 schedule).
+- **Local Records & Finances:** Matches persist per seed in `localStorage` with league standings (`played`, `won`, `lost`, `points`, `runsFor`, `runsAgainst`), trophies, high scores, best bowling, ticket revenue, sponsor income, and salaries. Live scoreboard canvas and floodlights update automatically.
+- **Headless API (`headlessCricket.ts`, `headlessApi.ts`):** Added `window.game.cricket()` and `window.game.simulateMatch()`.
+
+#### Changed
+- **NPC Brain Engine (`npcTypes.ts`, `npcBrain.ts`, `npcNavigation.ts`, `npcNavMove.ts`, `npcPoses.ts`, `npcMetrics.ts`, `npcSimulation.ts`, `cricketNpcBrain.ts`):** Added `'stadium'` navigation target (preserving elevated stand riser Y), `'cricket_duty'` and `'spectate'` activities, and match-day role/crowd scheduling. Players, umpires, and staff now walk to pitch/dugout/booth stations instead of staying inside `cricket_hq`, and real citizens buy tickets and sit in unique stadium seats based on mood, money, weather, and friends/family playing.
+
+#### Fixed
+- **Matches Never Starting:** Previously only the stadium world existed with no match scheduler, simulator, or NPC match-day brain logic. Matches now trigger automatically every Wednesday & Saturday at 17:00 (warm-up at 15:30).
+- **Sky Clipping Hole (`engine.ts`, `skySystem.ts`):** Raised camera far clipping plane from `320` to `650` and centered the sky dome (`420m`, `frustumCulled = false`, `renderOrder = -1000`) on the player so the pale background hole no longer appears.
+
+## 0.7.1 — 2026-12-25
+
+### Fixed
+- **Removed mountain covering the stadium:** Pushed the south horizon hill domes far outside the playable south bounds (`z = 290..365` instead of `z = 215`) and enlarged the ground meadow plane so the entire Vij Cricket Stadium is unobstructed and crisp from every angle (`buildGround.ts`).
+- **Real solid physics across the entire stadium:** Switched every stadium wall, stand barrier, sight screen, bowling machine, scoreboard leg, gate pillar, and floodlight mast away from `kind: 'building'` (which `collision.ts` skips for hollow interiors) to active `fence` / `tank` / `post` colliders so players can no longer clip through stands, walls, booths, or props (`buildStadiumStands.ts`, `buildStadiumRooms.ts`, `buildStadiumProps.ts`, `buildStadiumLights.ts`).
+- **Walkable stepped stand elevation physics:** Added `STAND_SPECS` as a single source of truth shared between 3D stand rendering and `sampleStadiumStandY()` in `floorHeight.ts`, letting players walk smoothly up all 5 concrete riser steps via symmetric twin side stair aisles without clipping into the stands (`cricketConfig.ts`, `floorHeight.ts`, `buildStadiumStands.ts`).
+- **Removed stray floating front-rail bar:** Removed an accidental world-origin `frontRail.clone()` in `buildStadiumStands.ts` that floated near the Central Square.
+- **Fixed glitched dressing rooms, Ticket Booth & Food Stall:** Repositioned all 8 stadium buildings cleanly with wide clear walkways and zero overlap against the stands or Gate A, framed every doorway with solid left/right flanking walls and overhead lintels, oriented Ticket Booth and Food Stall toward incoming plaza spectators, and added real interior furnishings with colliders (team lockers & benches, ticket counter & glass partition, snack counter & shelves, desks, pitch roller, and toilet stalls) (`buildStadiumRooms.ts`, `buildStadiumBoothInterior.ts`).
+
+### Docs & Verification
+- Upgraded `cricket-engine.md` to **Cricket Engine 1.1** and synced version to `0.7.1` across `version.ts`, `package.json`, `metadata.json`, `index.html`, and `changelog.md`. All historical entries (`0.1.0`–`0.7.0`) remain intact.
+
+## 0.7.0 — 2026-12-25
+
+### Added
+- **South Cricket Precinct & 9 new homes:** Walk south past `South Ring Rd` along `Stadium Approach` and `Stadium Frontage Rd` to visit the new Cricket Precinct, `Cricket Stadium Stop` bus shelter, and 9 south enclave homes (`home_21`–`home_29`, adding 26 resident slots for 77 total across **43 buildings**) (`cricketConfig.ts`, `townConfig.ts`, `townLayout.ts`, `livedInWorld.ts`).
+- **25 new citizens (75 total):** Added **4 Vij Falcons** players, **4 Vij Titans** players, **8 Cricket Board/stadium staff** (Chairman, 2 Umpires, Head Coach, Physio, Analyst, Ground Staff, Ticket Staff), and **9 ordinary citizens** with homes, jobs, and relationships while keeping all original 50 citizens intact (`cricketRoles.ts`, `npcRoster.ts`).
+- **Vij Cricket Board HQ (enterable 2-floor building):** Ground Floor houses the Board Lobby (empty trophy cabinet, jerseys, fixtures screen), Cricket Museum, Ticket & Merch Counter, Indoor Nets (bowling machine & helmet/bat racks), Physio & Gym, and the **Data Centre** (Vij Supercomputer server racks, cooling unit, blinking LEDs, power-gated screen). First Floor houses Chairman's Office (glass balcony), Board Room, Match Analysis Room, Umpires' Room, and Accounts & Press Room (`interiorCricketRooms.ts`, `furnitureCricket.ts`, `furnitureMeshCricket.ts`, `buildCricketHq.ts`).
+- **100-seat Vij Cricket Stadium & interactables:** Oval outfield with baked mowing stripes, boundary rope, 30-yard circle, 22-yard clay pitch, creases, stumps & bails, **100 real sit-able seats** across 4 stands (covered North Main Stand), enterable Pavilion (`Falcons Dressing Room`, `Titans Dressing Room`, `Umpires' Room`), Ticket Booth & Gate, Scoreboard Room & working `CanvasTexture` scoreboard, Equipment Store, Public Toilets, Food Stall, Parking Bay, outdoor practice nets with animated bowling-machine ball, 2 sight screens, and 4 operable floodlight towers gated by `GJ Electricity` power (`cricketTypes.ts`, `buildStadiumGround.ts`, `buildStadiumStands.ts`, `buildStadiumRooms.ts`, `buildStadiumLights.ts`, `buildCricketStadium.ts`, `cricketInteractables.ts`).
+- **Town Map, minimap & headless verification:** Updated both light-theme maps with the stadium oval, pitch strip, parking bay, `Cricket Precinct`/`South Enclave` labels, south road names, `Cricket Stadium Stop`, and `Cricket HQ` category pin (`mapCatalog.ts`, `mapLandmarks.ts`, `mapRenderer.ts`, `minimap.ts`). Added `window.game.stadium()` and `window.game.cricketWorldCheck()` (`headlessCricket.ts`, `headlessApi.ts`).
+
+### Changed
+- **World bounds & tree guards:** Extended `WORLD_BOUNDS.maxZ` to `230`, added `'cricket'` to `BuildingCategory`, guarded random tree spawns around the stadium, parking, and plaza, and added approach streetlamps (`types.ts`, `townExtras.ts`, `buildWorld.ts`, `engine.ts`).
+- **Expansion check compatibility:** Updated `headlessExpansion.ts` to assert `>= 33` buildings and `>= 50` citizens so East expansion validation remains green after south precinct growth.
+
+### Performance
+- **Mobile-optimized stadium rendering:** Baked the mowing-stripe outfield into a single `CanvasTexture`, batched all **100 stadium seats** into one `InstancedMesh`, and enabled `Low`-tier distance LOD hiding fine stadium details (`detailGroup`) beyond `95 m` to keep `30 FPS` targets smooth on entry-level mobile GPUs.
+
+### Docs & Verification
+- Added [`cricket-engine.md`](./cricket-engine.md) and synced version to `0.7.0` across `version.ts`, `package.json`, `metadata.json`, `index.html`, and `changelog.md`. All historical entries (`0.1.0`–`0.6.0`) remain intact.
 
 ## 0.6.0 — 2026-12-25
 - **Interactive Clickable Town Map** (`mapCatalog.ts`, `mapLandmarks.ts`, `mapCamera.ts`, `mapLabelHelper.ts`, `mapActors.ts`, `mapMarkers.ts`, `mapRenderer.ts`, `useMapInteractions.ts`, `MapInfoExtra.tsx`, `MapInfoSections.tsx`, `MapInfoCard.tsx`, `TownMapModal.tsx`): click the top-left minimap (or press `M`; close with `×`, `Esc`, or `M`) to open a full-screen clean light-theme cartographic map powered by local Canvas 2D with high-DPI scaling, zero external tiles, and `ResizeObserver` support.

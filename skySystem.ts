@@ -84,7 +84,7 @@ const DEFAULT_MOON: MoonInfo = { cycleDay: 5, phase01: 0.5, illumination: 0.75, 
 const DEFAULT_WEATHER: SkyWeatherInput = { cloudCover: 0.1, rainIntensity: 0, fogDensity: 0.02, season: 'Spring', lightningFlash: 0 };
 
 export function createSkySystem(scene: THREE.Scene, _allowShadows: boolean): SkySystem {
-  const skyGeo = new THREE.SphereGeometry(380, 24, 16);
+  const skyGeo = new THREE.SphereGeometry(420, 32, 20);
   const uniforms = {
     uTopColor: { value: new THREE.Color('#4d89c9') },
     uHorizonColor: { value: new THREE.Color('#c8dff2') },
@@ -100,6 +100,8 @@ export function createSkySystem(scene: THREE.Scene, _allowShadows: boolean): Sky
     side: THREE.BackSide, depthWrite: false, fog: false,
   });
   const skyMesh = new THREE.Mesh(skyGeo, skyMat);
+  skyMesh.frustumCulled = false;
+  skyMesh.renderOrder = -1000;
   scene.add(skyMesh);
 
   const fog = new THREE.FogExp2('#c8dff2', 0.0042);
@@ -153,6 +155,7 @@ export function createSkySystem(scene: THREE.Scene, _allowShadows: boolean): Sky
       focusX = 0,
       focusZ = 0,
     ): boolean {
+      skyMesh.position.set(focusX, 0, focusZ);
       const wrapped = ((timeOfDay01 % 1) + 1) % 1;
       const hour = wrapped * 24;
 

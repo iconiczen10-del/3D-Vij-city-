@@ -1,5 +1,6 @@
 // interiorRooms.ts — Room division blueprints for homes (1-3 floors) delegating civic buildings cleanly
 import { planCivicFloor } from './interiorCivicRooms';
+import { planCricketHqFloor } from './interiorCricketRooms';
 import { planVmcFloor } from './interiorVmcRooms';
 import type { BuildingData } from './types';
 
@@ -25,6 +26,7 @@ export function planRoomsForFloor(b: BuildingData, floor: number, usableMaxX: nu
   const spanW = xMax - xMin;
   const splitZ = -0.15;
 
+  if (b.kind === 'cricket_hq') return planCricketHqFloor(b, floor, xMin, xMax, hd, splitZ);
   if (b.kind === 'vmc_hq' || b.kind === 'vmc_pwd') return planVmcFloor(b, floor, xMin, xMax, hd, splitZ);
   if (b.category !== 'home') return planCivicFloor(b, floor, xMin, xMax, hd, splitZ);
   const mk = (name: string, kind: string, a: number, c: number, z0: number, z1: number): RoomBlueprint => ({

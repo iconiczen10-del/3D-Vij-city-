@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { floorTopY } from './buildingMetrics';
 import { emitCivicFurniture } from './furnitureMeshCivic';
+import { emitCricketFurniture } from './furnitureMeshCricket';
 import { emitHomeFurniture, type EmitFn } from './furnitureMeshHome';
 import { buildMergedMesh, prepGeo } from './geoMerge';
 import type { BuildingInteriorData } from './interiorTypes';
@@ -84,7 +85,7 @@ export function buildBuildingFurnitureMeshes(
       if (!list) { list = []; buckets.set(bucket, list); }
       list.push(g);
     };
-    if (!emitHomeFurniture(it, emit)) emitCivicFurniture(it, emit);
+    if (!emitHomeFurniture(it, emit) && !emitCricketFurniture(it, emit)) emitCivicFurniture(it, emit);
 
     if (it.label && it.solid) {
       const hitMesh = new THREE.Mesh(_unitBox, _hitMat);

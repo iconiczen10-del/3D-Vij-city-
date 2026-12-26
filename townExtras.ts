@@ -1,4 +1,5 @@
 // townExtras.ts — Seeded placement of trees, lamps, benches, flowers, and yard colliders
+import { CRICKET_PLAZA_BOUNDS, CRICKET_STREET_LAMPS, STADIUM_BOUNDS, STADIUM_PARKING_BOUNDS } from './cricketConfig';
 import { FLOWER_COLORS, TREE_TINTS, isOnRoadOrSidewalk } from './townConfig';
 import { EAST_PARK_BOUNDS, MARKET_BOUNDS, PWD_YARD_BOUNDS, VMC_PARKING_BOUNDS } from './townExpansionConfig';
 import type { Rng } from './rng';
@@ -23,6 +24,9 @@ function isClear(plan: TownPlan, x: number, z: number, pad: number): boolean {
   if (insideBox(x, z, MARKET_BOUNDS.minX, MARKET_BOUNDS.maxX, MARKET_BOUNDS.minZ, MARKET_BOUNDS.maxZ, pad)) return false;
   if (insideBox(x, z, PWD_YARD_BOUNDS.minX, PWD_YARD_BOUNDS.maxX, PWD_YARD_BOUNDS.minZ, PWD_YARD_BOUNDS.maxZ, pad)) return false;
   if (insideBox(x, z, VMC_PARKING_BOUNDS.minX, VMC_PARKING_BOUNDS.maxX, VMC_PARKING_BOUNDS.minZ, VMC_PARKING_BOUNDS.maxZ, pad)) return false;
+  if (insideBox(x, z, STADIUM_BOUNDS.minX, STADIUM_BOUNDS.maxX, STADIUM_BOUNDS.minZ, STADIUM_BOUNDS.maxZ, pad)) return false;
+  if (insideBox(x, z, STADIUM_PARKING_BOUNDS.minX, STADIUM_PARKING_BOUNDS.maxX, STADIUM_PARKING_BOUNDS.minZ, STADIUM_PARKING_BOUNDS.maxZ, pad)) return false;
+  if (insideBox(x, z, CRICKET_PLAZA_BOUNDS.minX, CRICKET_PLAZA_BOUNDS.maxX, CRICKET_PLAZA_BOUNDS.minZ, CRICKET_PLAZA_BOUNDS.maxZ, pad)) return false;
   if (isNearAnyDoor(plan, x, z, 3.2)) return false;
   for (const b of plan.buildings) {
     if (insideBox(x, z, b.minX, b.maxX, b.minZ, b.maxZ, pad)) return false;
@@ -94,6 +98,7 @@ export function populateTownExtras(plan: TownPlan, rng: Rng): void {
     [102.5, -45, Math.PI / 2], [102.5, 0, Math.PI / 2], [102.5, 45, Math.PI / 2],
     [133, -27.2, 0], [133, 27.2, Math.PI], [133, 63.8, Math.PI], [133, -63.8, 0],
     [152.8, -44, Math.PI / 2], [152.8, 0, Math.PI / 2], [152.8, 44, Math.PI / 2],
+    ...CRICKET_STREET_LAMPS,
   ];
   streetPts.forEach(([lx, lz, rotY], i) => {
     if (!isNearAnyDoor(plan, lx, lz, 2.2)) {

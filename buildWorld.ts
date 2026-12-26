@@ -4,6 +4,8 @@ import { buildBuildingDetails, type BuildingDetailHandle } from './buildBuilding
 import type { WeatheringMaterials } from './buildingWeathering';
 import { buildCivicMesh } from './buildCivic';
 import { buildCommercialMesh } from './buildCommercial';
+import { buildCricketHqMesh } from './buildCricketHq';
+import { buildCricketStadium } from './buildCricketStadium';
 import { buildGround } from './buildGround';
 import { buildHomeMesh } from './buildHomes';
 import { buildInteriorMesh, type BuildingCullEntry, type DoorMeshBinding, type FurnitureHitBinding, type SwitchMeshBinding } from './buildInteriorMesh';
@@ -11,6 +13,7 @@ import { buildExpansionWorld } from './buildExpansionWorld';
 import { buildPowerPlantMesh } from './buildPowerPlant';
 import { buildProps } from './buildProps';
 import { buildExpansionShopMesh, buildVmcMesh } from './buildVmc';
+import type { StadiumRuntime } from './cricketTypes';
 import type { InstanceTransform } from './instancedRenderingManager';
 import type { MaterialLib } from './materialLib';
 import type { RenderEngine } from './renderEngine';
@@ -35,6 +38,7 @@ export interface BuiltWorld {
   treeHandles: import('./buildTrees').TreeSeasonHandles;
   bloomMesh: THREE.InstancedMesh | null;
   detailHandles: BuildingDetailHandle[];
+  stadium: StadiumRuntime;
 }
 
 export function populateWorldGroup(
@@ -80,6 +84,7 @@ export function populateWorldGroup(
         shrubItems.push({ x: b.x + lx * c + localZ * s, y: 0.31, z: b.z - lx * s + localZ * c, ry: b.rotY });
       }
     } else if (b.category === 'utility') bGroup.add(buildPowerPlantMesh(b, plan, mats));
+    else if (b.kind === 'cricket_hq') bGroup.add(buildCricketHqMesh(b, mats));
     else if (b.kind === 'vmc_hq' || b.kind === 'vmc_pwd') bGroup.add(buildVmcMesh(b, mats));
     else if (b.kind === 'bakery' || b.kind === 'hardware' || b.kind === 'pharmacy') bGroup.add(buildExpansionShopMesh(b, mats));
     else if (b.category === 'office' || b.category === 'industrial') bGroup.add(buildCommercialMesh(b, mats));
@@ -116,10 +121,11 @@ export function populateWorldGroup(
 
   const builtProps = buildProps(plan, mats, group, renderEngine);
   buildExpansionWorld(plan, mats, group);
+  const stadium = buildCricketStadium(plan, mats, group);
   renderEngine?.configureWorld(plan.buildings, cullEntries);
   return {
     doors, switches, cullEntries, furnitureHits, buildingRigs,
     fountainGroup: builtProps.fountainGroup, gazeboGroup: builtProps.gazeboGroup,
-    hillMat, treeHandles: builtProps.treeHandles, bloomMesh: builtProps.bloomMesh, detailHandles,
+    hillMat, treeHandles: builtProps.treeHandles, bloomMesh: builtProps.bloomMesh, detailHandles, stadium,
   };
 }

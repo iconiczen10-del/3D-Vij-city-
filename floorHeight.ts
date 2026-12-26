@@ -1,5 +1,6 @@
-// floorHeight.ts — Multi-floor coordinate transforms, stair elevation sampling, and 3D room/wall collision
+// floorHeight.ts — Multi-floor coordinate transforms, stair & stadium stand elevation sampling, and 3D room/wall collision
 import { floorTopY } from './buildingMetrics';
+import { sampleStadiumStandY } from './stadiumElevation';
 import type { BuildingInteriorData, RoomData, WallSegData } from './interiorTypes';
 import type { BuildingData, TownPlan } from './types';
 
@@ -21,7 +22,7 @@ export function findContainingBuilding(plan: TownPlan, x: number, z: number): Bu
 
 export function sampleFloorY(plan: TownPlan, x: number, z: number, currentY: number): { y: number; floor: number; building: BuildingData | null } {
   const b = findContainingBuilding(plan, x, z);
-  if (!b || !b.interiorData) return { y: 0, floor: 0, building: null };
+  if (!b || !b.interiorData) return { y: sampleStadiumStandY(x, z), floor: 0, building: null };
   const [lx, lz] = worldToLocal(b, x, z);
   const idata = b.interiorData;
 

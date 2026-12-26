@@ -17,6 +17,11 @@ function clamp100(v: number): number {
 export interface DecisionContext {
   isSunday?: boolean;
   isRaining?: boolean;
+  rainIntensity?: number;
+  weekdayIndex?: number;
+  dayIndex?: number;
+  year?: number;
+  powerOnline?: boolean;
 }
 
 const SUNDAY_CLOSED_BUILDINGS = new Set(['school', 'vijtech', 'vij_capital', 'vij_bank', 'vmc_hq', 'vmc_pwd']);
@@ -70,11 +75,17 @@ export function applyNeedDrift(npc: NpcAgent, gameHours: number): void {
     n.energy = clamp100(n.energy - gameHours * 2.2);
     n.hunger = clamp100(n.hunger + gameHours * 3.4);
     n.social = clamp100(n.social + gameHours * (a === 'leisure' ? 3.5 : 4.5));
-  } else if (a === 'sit_bench') {
-    n.energy = clamp100(n.energy + gameHours * 5.2);
-    n.happiness = clamp100(n.happiness + gameHours * 9.5);
-    n.social = clamp100(n.social + gameHours * 4.0);
+  } else if (a === 'sit_bench' || a === 'spectate') {
+    n.energy = clamp100(n.energy + gameHours * 5.0);
+    n.happiness = clamp100(n.happiness + gameHours * (a === 'spectate' ? 12.0 : 9.5));
+    n.social = clamp100(n.social + gameHours * (a === 'spectate' ? 8.5 : 4.0));
     n.hunger = clamp100(n.hunger + gameHours * 2.4);
+  } else if (a === 'cricket_duty') {
+    n.energy = clamp100(n.energy - gameHours * 5.5);
+    n.hunger = clamp100(n.hunger + gameHours * 5.5);
+    n.happiness = clamp100(n.happiness + gameHours * 4.5);
+    n.social = clamp100(n.social + gameHours * 4.0);
+    npc.stats.hoursWorked += gameHours;
   } else if (a === 'jog') {
     n.energy = clamp100(n.energy - gameHours * 7.5);
     n.happiness = clamp100(n.happiness + gameHours * 13.0);

@@ -16,11 +16,11 @@ export function updateNpcMetrics(
     const n = npcs[i];
     if (n.locationKind === 'exterior') out++; else ind++;
     if (n.isMoving) mov++;
-    if (n.activity === 'work') wrk++;
+    if (n.activity === 'work' || n.activity === 'cricket_duty') wrk++;
     else if (n.activity === 'sleep') slp++;
     else if (n.activity === 'socialize') soc++;
     else if (n.activity === 'flee') flee++;
-    else if (n.activity === 'sit_bench') sit++;
+    else if (n.activity === 'sit_bench' || n.activity === 'spectate') sit++;
     else if (n.activity === 'jog') jog++;
     if ((n.stumbleTimer ?? 0) > 0 || n.pose === 'stumble') stumble++;
   }

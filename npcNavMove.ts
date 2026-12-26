@@ -4,8 +4,8 @@ import type { BuildingData } from './types';
 
 function poseForActivity(activity: NpcAgent['activity']): NpcPose {
   if (activity === 'sleep') return 'sleep';
-  if (activity === 'sit_bench') return 'sit';
-  if (activity === 'work') return 'work';
+  if (activity === 'sit_bench' || activity === 'spectate') return 'sit';
+  if (activity === 'work' || activity === 'cricket_duty') return 'work';
   if (activity === 'eat') return 'eat';
   if (activity === 'shop') return 'shop';
   if (activity === 'socialize') return 'chat';
@@ -15,7 +15,7 @@ function poseForActivity(activity: NpcAgent['activity']): NpcPose {
 
 function finishArrival(npc: NpcAgent): boolean {
   if (npc.targetYaw !== undefined) npc.yaw = npc.targetYaw;
-  if (npc.targetY !== undefined && npc.locationKind === 'interior') npc.y = npc.targetY;
+  if (npc.targetY !== undefined && (npc.locationKind === 'interior' || npc.targetKind === 'stadium')) npc.y = npc.targetY;
   npc.pose = poseForActivity(npc.intendedActivity);
   npc.isMoving = false;
   return true;

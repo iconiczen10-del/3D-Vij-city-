@@ -1,8 +1,9 @@
 // townConfig.ts — Road network geometry, block bounds, world limits, and palettes
+import { CRICKET_ROADS, CRICKET_WORLD_MAX_Z } from './cricketConfig';
 import { EXPANDED_WORLD_BOUNDS, EXPANSION_ROADS } from './townExpansionConfig';
 import type { RoadSegment } from './types';
 
-export const WORLD_BOUNDS = { ...EXPANDED_WORLD_BOUNDS };
+export const WORLD_BOUNDS = { ...EXPANDED_WORLD_BOUNDS, maxZ: CRICKET_WORLD_MAX_Z };
 
 export const TOWN_ROADS: RoadSegment[] = [
   { axis: 'h', coord: -68, start: -79.5, end: 79.5, width: 7, sidewalk: 2 },
@@ -14,6 +15,7 @@ export const TOWN_ROADS: RoadSegment[] = [
   { axis: 'v', coord: 24, start: -71.5, end: 71.5, width: 8, sidewalk: 2.5 },
   { axis: 'v', coord: 76, start: -71.5, end: 71.5, width: 7, sidewalk: 2 },
   ...EXPANSION_ROADS,
+  ...CRICKET_ROADS,
 ];
 
 export const SQUARE_BOUNDS = {

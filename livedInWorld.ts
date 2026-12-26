@@ -314,12 +314,13 @@ export function buildLivedInWorld(
     }
   }
 
-  // 5) Marked Town Bus Stops on the inner ring road (±24)
+  // 5) Marked Town Bus Stops on the inner ring road (±24) + South Cricket Stadium Stop
   const busStops: BusStop[] = [
     { id: 'stop_square_s', x: 0, z: 29.2, roadAxis: 'h', roadCoord: 24, dir: 1 },
     { id: 'stop_square_n', x: 0, z: -29.2, roadAxis: 'h', roadCoord: -24, dir: -1 },
     { id: 'stop_west', x: -29.2, z: 0, roadAxis: 'v', roadCoord: -24, dir: 1 },
     { id: 'stop_east', x: 29.2, z: 0, roadAxis: 'v', roadCoord: 24, dir: -1 },
+    { id: 'stop_stadium', x: 8, z: 106.4, roadAxis: 'h', roadCoord: 100, dir: 1 },
   ];
   for (const st of busStops) {
     const ry = st.roadAxis === 'h' ? 0 : Math.PI / 2;

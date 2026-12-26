@@ -51,6 +51,7 @@ export const CATEGORY_STYLES: Record<BuildingCategory, CategoryStyle> = {
   industrial: { footprint: '#e2dcd1', pinBg: '#6d5c48', label: 'Industrial', glyph: 'I' },
   utility: { footprint: '#f2e5bf', pinBg: '#c27b0f', label: 'Utility', glyph: 'U' },
   municipal: { footprint: '#cde2e6', pinBg: '#0f766e', label: 'Municipal', glyph: 'M' },
+  cricket: { footprint: '#d6ecdb', pinBg: '#0b8043', label: 'Cricket HQ', glyph: 'C' },
 };
 
 export const DISTRICT_LABELS: MapDistrictLabel[] = [
@@ -61,6 +62,8 @@ export const DISTRICT_LABELS: MapDistrictLabel[] = [
   { id: 'd_pwd', name: 'Public Works', x: 133.5, z: -41, major: false },
   { id: 'd_market', name: 'Market Plaza', x: 133, z: 36.5, major: true },
   { id: 'd_epark', name: 'East Park', x: 134, z: -9, major: false },
+  { id: 'd_cricket', name: 'Cricket Precinct', x: 0, z: 162, major: true },
+  { id: 'd_south_enc', name: 'South Enclave', x: -32, z: 86.5, major: false },
 ];
 
 export function getRoadName(r: RoadSegment): string {
@@ -71,6 +74,7 @@ export function getRoadName(r: RoadSegment): string {
     if (r.coord === 68) return r.start >= 79 ? 'South Ring East' : 'South Ring Rd';
     if (r.coord === -22) return 'Market Street';
     if (r.coord === 22) return 'Civic Avenue';
+    if (r.coord === 100) return 'Stadium Frontage Rd';
     return 'Cross Street';
   }
   if (r.coord === -76) return 'West Ring Rd';
@@ -79,10 +83,16 @@ export function getRoadName(r: RoadSegment): string {
   if (r.coord === 76) return 'Old East Ring';
   if (r.coord === 108) return 'Connector Ave';
   if (r.coord === 158) return 'East Boulevard';
+  if (r.coord === 0) return 'Stadium Approach';
+  if (r.coord === -54) return 'South West Link';
   return 'Avenue';
 }
 
 export function getBuildingDistrict(b: BuildingData): string {
+  if (b.z > 76) {
+    if (b.category === 'cricket' || b.x > 40) return 'Cricket Precinct';
+    return 'South Enclave';
+  }
   if (b.x >= 104) {
     if (b.category === 'municipal') return 'VMC Municipal District';
     if (b.z > 30) return 'East Residential';

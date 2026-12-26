@@ -13,12 +13,13 @@ import { buildNavGrid, type NavGrid } from './pathfinder';
 import type { PlayerState } from './playerController';
 import { createSupplyChain, type SupplyChain } from './supplyChain';
 import { hasActiveSupplyTask, workerTaskSummary } from './supplyWorkers';
+import { createCricketSimulation, type CricketSimulation } from './cricketSimulation';
 import { createVmcSimulation, type VmcSimulation } from './vmcSimulation';
 import type { BuildingData, TownPlan } from './types';
 import { DAY_DURATION_SECONDS } from './version';
 
 export interface NpcSimulation {
-  readonly npcs: NpcAgent[]; readonly metrics: NpcSimMetrics; readonly supply: SupplyChain; readonly vmc: VmcSimulation;
+  readonly npcs: NpcAgent[]; readonly metrics: NpcSimMetrics; readonly supply: SupplyChain; readonly vmc: VmcSimulation; readonly cricket: CricketSimulation;
   step(gameSecondsDelta: number, realDtSec: number, timeOfDay01: number, ctx?: DecisionContext, timeSeconds?: number): void;
   stepPhysics(player: PlayerState | null, realDtSec: number, pvx?: number, pvz?: number): number;
   pushNpc(id: string, vx: number, vz: number): boolean;
@@ -37,6 +38,7 @@ export function createNpcSimulation(plan: TownPlan, sharedNav?: NavGrid): NpcSim
   const buildingMap = new Map<string, BuildingData>(plan.buildings.map((b) => [b.id, b]));
   const supply = createSupplyChain(npcs, buildingMap);
   const vmc = createVmcSimulation(npcs, plan.buildings);
+  const cricket = createCricketSimulation(npcs, plan.seed);
   let powerOnline = true;
   const claimedSlots = new Map<string, string>();
   const seats = buildBenchSeats(plan); const jogLoop = buildJogLoop(plan);
@@ -96,7 +98,7 @@ export function createNpcSimulation(plan: TownPlan, sharedNav?: NavGrid): NpcSim
     // Immediately redirect citizens outdoors when rain starts (workers on a supply task keep going faster)
     if (rainStarted) {
       for (const npc of npcs) {
-        if (npc.activity !== 'flee' && (npc.stumbleTimer ?? 0) <= 0 && npc.locationKind === 'exterior' && !hasActiveSupplyTask(npc) && !vmc.isNpcOnDuty(npc)) {
+        if (npc.activity !== 'flee' && (npc.stumbleTimer ?? 0) <= 0 && npc.locationKind === 'exterior' && !hasActiveSupplyTask(npc) && !vmc.isNpcOnDuty(npc) && !cricket.isNpcOnMatchDuty(npc)) {
           assignDecision(npc, hour, ctx);
         }
       }
@@ -112,12 +114,28 @@ export function createNpcSimulation(plan: TownPlan, sharedNav?: NavGrid): NpcSim
     supply.step(gameSecondsDelta, simTimeFallback, hour, isSunday);
     const dayNum = Math.floor(simTimeFallback / DAY_DURATION_SECONDS) + 1;
     vmc.step(gameHours, dayNum, hour, isSunday, powerOnline, buildingMap);
+    const rainAmt = ctx?.rainIntensity ?? (isRaining ? 0.5 : 0);
+    cricket.step(gameHours, ctx?.dayIndex ?? dayNum - 1, ctx?.weekdayIndex ?? ((dayNum - 1) % 7), ctx?.year ?? 1, hour, rainAmt, ctx?.powerOnline ?? powerOnline);
+
+    // Sync citizens with active cricket match-day directives (players, umpires, staff, ticketed spectators)
+    for (const npc of npcs) {
+      if (npc.activity === 'flee' || (npc.stumbleTimer ?? 0) > 0 || hasActiveSupplyTask(npc) || vmc.isNpcOnDuty(npc)) continue;
+      const cd = cricket.getDirectiveForNpc(npc);
+      if (!cd) continue;
+      const dist = Math.hypot(npc.targetX - cd.targetX, npc.targetZ - cd.targetZ);
+      if (npc.targetKind !== 'stadium' || npc.intendedActivity !== cd.activity || dist > 0.6) {
+        releaseNpcSlot(npc, claimedSlots); pendingLoops.delete(npc.id);
+        npc.intendedActivity = cd.activity; npc.targetKind = 'stadium'; npc.targetBuildingId = null;
+        npc.targetX = cd.targetX; npc.targetZ = cd.targetZ; npc.targetY = cd.targetY; npc.targetYaw = cd.targetYaw;
+        npc.seatKey = cd.seatId ?? null; npc.lastEvent = cd.reason; npc.activityTimer = 0.75; npc.needsPath = true;
+      }
+    }
 
     const moveDt = Math.max(0, Math.min(20, gameSecondsDelta > 0 ? Math.max(realDtSec, gameSecondsDelta * 1.15) : 0));
     const batch = gameHours > 0.25 ? npcs.length : AI_BATCH_SIZE;
     for (let k = 0; k < batch; k++) {
       const npc = npcs[aiCursor % npcs.length]; aiCursor = (aiCursor + 1) % npcs.length;
-      if (npc.activity !== 'flee' && (npc.stumbleTimer ?? 0) <= 0 && npc.activityTimer <= 0 && !npc.isMoving && !hasActiveSupplyTask(npc) && !vmc.isNpcOnDuty(npc)) {
+      if (npc.activity !== 'flee' && (npc.stumbleTimer ?? 0) <= 0 && npc.activityTimer <= 0 && !npc.isMoving && !hasActiveSupplyTask(npc) && !vmc.isNpcOnDuty(npc) && !cricket.isNpcOnMatchDuty(npc)) {
         assignDecision(npc, hour, ctx);
       }
     }
@@ -141,7 +159,7 @@ export function createNpcSimulation(plan: TownPlan, sharedNav?: NavGrid): NpcSim
         supply.onCitizenArrivedAtMart(npc);
       }
       if (arrived && (npc.activity === 'commute' || npc.activity === 'park_walk' || npc.activity === 'jog')) npc.activity = npc.intendedActivity;
-      if (npc.activityTimer <= 0 && !npc.isMoving && gameHours > 0.25 && !hasActiveSupplyTask(npc) && !vmc.isNpcOnDuty(npc)) assignDecision(npc, hour, ctx);
+      if (npc.activityTimer <= 0 && !npc.isMoving && gameHours > 0.25 && !hasActiveSupplyTask(npc) && !vmc.isNpcOnDuty(npc) && !cricket.isNpcOnMatchDuty(npc)) assignDecision(npc, hour, ctx);
     }
     socialAccumHours += gameHours;
     if (socialAccumHours >= 0.08) { runSocialPass(npcs, socialAccumHours); socialAccumHours = 0; }
@@ -199,5 +217,5 @@ export function createNpcSimulation(plan: TownPlan, sharedNav?: NavGrid): NpcSim
     const b = buildingMap.get(buildingId);
     if (b) triggerPanic(b.x, b.z, 22, reason, 0.55);
   });
-  return { npcs, metrics, supply, vmc, step, stepPhysics, pushNpc, triggerPanic, getById: (id) => byId.get(id), getSnapshot, listSummaries, setNavGrid: (g) => { nav = g; }, setPowerOnline: (o) => { powerOnline = o; } };
+  return { npcs, metrics, supply, vmc, cricket, step, stepPhysics, pushNpc, triggerPanic, getById: (id) => byId.get(id), getSnapshot, listSummaries, setNavGrid: (g) => { nav = g; }, setPowerOnline: (o) => { powerOnline = o; } };
 }

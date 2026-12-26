@@ -14,17 +14,20 @@ export function buildGround(plan: TownPlan, mats: MaterialLib, parent: THREE.Obj
     return m;
   };
 
-  // Large meadow ground extending into horizon fog
-  const terrain = new THREE.Mesh(new THREE.PlaneGeometry(760, 760), mats.grass);
+  // Large meadow ground extending into horizon fog (covers expanded south precinct)
+  const terrain = new THREE.Mesh(new THREE.PlaneGeometry(1100, 1100), mats.grass);
   terrain.rotation.x = -Math.PI / 2;
+  terrain.position.set(35, 0, 75);
   add(terrain);
 
-  // Surrounding horizon hills merged into 1 draw call
+  // Surrounding horizon hills pushed well outside playable bounds (clear of Cricket Stadium at z=120..215)
   const hillBase = new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
   const hillGeos: THREE.BufferGeometry[] = [];
   const hillSpots: Array<[number, number, number, number]> = [
-    [-195, -155, 85, 16], [195, -165, 92, 18], [-210, 145, 78, 14], [210, 155, 88, 15],
-    [0, -210, 110, 17], [0, 215, 105, 14], [-225, 0, 82, 13], [225, -10, 90, 15],
+    [-215, -165, 85, 16], [235, -170, 92, 18],
+    [-235, 290, 82, 14], [255, 295, 88, 15],
+    [20, -225, 115, 17], [10, 365, 120, 16],
+    [-240, 60, 82, 13], [295, 50, 92, 15],
   ];
   for (const [hx, hz, hr, hh] of hillSpots) {
     hillGeos.push(prepGeo(hillBase, hx, -1.2, hz, 0, 0, 0, hr, hh, hr));

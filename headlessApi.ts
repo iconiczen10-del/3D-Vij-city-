@@ -7,6 +7,7 @@ import type { ToolMode } from './breakableTypes';
 import type { BuildingGeometryReport } from './buildingGeometryCheck';
 import { createHeadlessBreakable } from './headlessBreakable';
 import { findBuildingByQuery, runTownCheck } from './headlessChecks';
+import { createHeadlessCricket } from './headlessCricket';
 import { runExpansionCheck } from './headlessExpansion';
 import { buildNavGrid, findPath } from './pathfinder';
 import { getNearestDoor } from './playerController';
@@ -25,6 +26,10 @@ declare global {
       supply(): Record<string, unknown>;
       vmc(): Record<string, unknown>;
       expansionCheck(): Record<string, unknown>;
+      stadium(): Record<string, unknown>;
+      cricketWorldCheck(): Record<string, unknown>;
+      cricket(): Record<string, unknown>;
+      simulateMatch(): Record<string, unknown>;
       setSpeed(speed: number): Record<string, unknown>;
       skipDays(days: number): Record<string, unknown>;
       setWeather(condition: string | null): Record<string, unknown>;
@@ -192,6 +197,7 @@ export function attachHeadlessApi(engine: TownEngine): () => void {
 
   const actions = createHeadlessActions(engine, walkTo);
   const brk = createHeadlessBreakable(engine);
+  const ckt = createHeadlessCricket(engine);
   window.game = {
     observe,
     date: getDateObj,
@@ -199,6 +205,7 @@ export function attachHeadlessApi(engine: TownEngine): () => void {
     supply: () => engine.npcSim.supply.snapshot(engine.timeSeconds) as unknown as Record<string, unknown>,
     vmc: () => engine.npcSim.vmc.snapshot() as unknown as Record<string, unknown>,
     expansionCheck: () => { ensureNav(); return runExpansionCheck(engine, nav); },
+    ...ckt,
     setSpeed: (s: number) => {
       engine.setSpeed(s);
       return { ok: true, speed: engine.speed, paused: engine.paused };

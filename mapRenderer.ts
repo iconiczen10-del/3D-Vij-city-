@@ -3,6 +3,7 @@ import { type MapCamera, type MapSelection, worldToScreen } from './mapCamera';
 import { CATEGORY_STYLES, MAP_COLORS, type MapLandmarkInfo } from './mapCatalog';
 import { drawMapOverlays } from './mapMarkers';
 import type { NpcAgent } from './npcTypes';
+import { STADIUM_BOUNDS, STADIUM_CENTER, STADIUM_OVAL, STADIUM_PARKING_BOUNDS } from './cricketConfig';
 import { EAST_PARK_BOUNDS, MARKET_BOUNDS, PWD_YARD_BOUNDS, VMC_PARKING_BOUNDS } from './townExpansionConfig';
 import type { TownPlan } from './types';
 import type { VehicleMapSnapshot } from './trafficSystem';
@@ -60,6 +61,17 @@ export function drawFullTownMap(a: FullMapDrawArgs): void {
   drawZoneRect(ctx, cam, width, height, plan.yard, MAP_COLORS.yard, MAP_COLORS.yardBorder, true);
   drawZoneRect(ctx, cam, width, height, PWD_YARD_BOUNDS, MAP_COLORS.yard, MAP_COLORS.yardBorder, true);
   drawZoneRect(ctx, cam, width, height, VMC_PARKING_BOUNDS, '#e0e3e7', '#c2c7cc');
+  drawZoneRect(ctx, cam, width, height, STADIUM_BOUNDS, '#e5e9e4', '#b4bfb2');
+  drawZoneRect(ctx, cam, width, height, STADIUM_PARKING_BOUNDS, '#e0e3e7', '#c2c7cc');
+  // Cricket Stadium oval outfield + boundary rope + 22-yard pitch strip
+  const [stX, stY] = worldToScreen(cam, width, height, STADIUM_CENTER.x, STADIUM_CENTER.z);
+  ctx.fillStyle = '#9fd196'; ctx.strokeStyle = '#6da664'; ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.ellipse(stX, stY, STADIUM_OVAL.rx * cam.zoom, STADIUM_OVAL.rz * cam.zoom, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = '#f8f8f4'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.ellipse(stX, stY, (STADIUM_OVAL.rx - STADIUM_OVAL.ropeMargin) * cam.zoom, (STADIUM_OVAL.rz - STADIUM_OVAL.ropeMargin) * cam.zoom, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = '#d4bc92';
+  const pw = Math.max(2, 3.2 * cam.zoom); const ph = Math.max(4, 20.12 * cam.zoom);
+  ctx.fillRect(stX - pw / 2, stY - ph / 2, pw, ph);
 
   // Pond & central fountain water
   const [pondX, pondY] = worldToScreen(cam, width, height, plan.park.pondX, plan.park.pondZ);
