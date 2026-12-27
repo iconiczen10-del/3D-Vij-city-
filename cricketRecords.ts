@@ -1,12 +1,12 @@
-// cricketRecords.ts — Local cricket record persistence, treasury/career finalization, and scoreboard syncing
+// cricketRecords.ts — Local cricket record persistence and treasury/career finalization
 import { updateCareersAfterMatch } from './cricketCoach';
 import { settleMatchFinances } from './cricketEconomy';
 import type { SupercomputerArchive } from './cricketEconomyTypes';
-import { formatOvers } from './cricketMatchSetup';
 import type { CricketRecordsState, LiveMatchState, TeamId } from './cricketMatchTypes';
 import { persistArchiveToIdb, recordFormatStats } from './cricketSupercomputerDb';
-import type { StadiumRuntime } from './cricketTypes';
 import type { NpcAgent } from './npcTypes';
+
+export { nextFixtureDay, syncCricketScoreboard } from './cricketScoreboardSync';
 
 const STORAGE_PREFIX = 'vij_town_cricket_records_v1_';
 
@@ -34,15 +34,6 @@ export function saveCricketRecords(seed: number, rec: CricketRecordsState): void
   try {
     if (typeof localStorage !== 'undefined') localStorage.setItem(`${STORAGE_PREFIX}${seed}`, JSON.stringify(rec));
   } catch { /* ignore quota */ }
-}
-
-export function nextFixtureDay(fromDay: number): { dayIndex: number; weekday: 'Wed' | 'Sat' } {
-  for (let d = fromDay; d <= fromDay + 7; d++) {
-    const wd = d % 7;
-    if (wd === 2) return { dayIndex: d, weekday: 'Wed' };
-    if (wd === 5) return { dayIndex: d, weekday: 'Sat' };
-  }
-  return { dayIndex: fromDay + 2, weekday: 'Wed' };
 }
 
 export function finalizeCricketRecords(
@@ -104,34 +95,4 @@ export function finalizeCricketRecords(
   }
   saveCricketRecords(seed, records);
   persistArchiveToIdb(archive);
-}
-
-export function syncCricketScoreboard(
-  stadium: StadiumRuntime | null, live: LiveMatchState | null, records: CricketRecordsState,
-  warmupDay: number, crowdCount: number, hour: number, dayIndex: number, powerOnline: boolean,
-): void {
-  if (!stadium) return;
-  if (live && live.fixture.phase !== 'completed') {
-    const inn = live.innings;
-    stadium.scoreboardState.title = `LIVE ${live.fixture.format} • ${live.fixture.weekday.toUpperCase()}`;
-    stadium.scoreboardState.line1 = `${inn.team === 'falcons' ? 'FALCONS' : 'TITANS'} ${inn.runs}/${inn.wickets} (${formatOvers(inn.legalBalls)})`;
-    stadium.scoreboardState.line2 = live.prevInningsSummary || (inn.target ? `TARGET ${inn.target}` : '1ST INNINGS');
-    stadium.scoreboardState.line3 = live.lastBall?.commentary.slice(0, 34) ?? 'MATCH IN PROGRESS';
-    stadium.scoreboardState.status = live.fixture.phase === 'rain_delay' ? 'RAIN DELAY' : `CROWD: ${live.fixture.attendance} / 100`;
-    if (hour >= 17.75 && powerOnline && !stadium.floodlightsOn) stadium.setFloodlights(true, true);
-  } else if (warmupDay === dayIndex && hour >= 15.5 && hour < 17.0) {
-    stadium.scoreboardState.title = 'MATCH DAY — WARM-UP';
-    stadium.scoreboardState.line1 = 'FALCONS  vs  TITANS';
-    stadium.scoreboardState.line2 = 'TOSS & START: 17:00';
-    stadium.scoreboardState.line3 = `CROWD ARRIVING: ${crowdCount}/100`;
-    stadium.scoreboardState.status = 'TICKETS OPEN';
-  } else if (records.completed[0]) {
-    const last = records.completed[0];
-    stadium.scoreboardState.title = `LAST: ${last.format} (${last.weekday})`;
-    stadium.scoreboardState.line1 = last.resultText.slice(0, 30);
-    stadium.scoreboardState.line2 = last.scoreSummary.slice(0, 34);
-    stadium.scoreboardState.line3 = `NEXT: ${nextFixtureDay(dayIndex + 1).weekday} 17:00`;
-    stadium.scoreboardState.status = `PLAYED: ${records.matchesPlayed} • CROWD ${last.attendance}`;
-  }
-  stadium.refreshScoreboard();
 }

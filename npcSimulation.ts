@@ -28,6 +28,7 @@ export interface NpcSimulation {
   getSnapshot(id: string): NpcInspectorSnapshot | null;
   listSummaries(): Array<Record<string, unknown>>;
   setNavGrid(grid: NavGrid): void;
+  setStadiumSeats?(seats: Array<import('./cricketTypes').StadiumSeat>): void;
   setPowerOnline(online: boolean): void;
 }
 const MAX_PATHFINDS_PER_TICK = 3; const AI_BATCH_SIZE = 5;
@@ -83,6 +84,8 @@ export function createNpcSimulation(plan: TownPlan, sharedNav?: NavGrid): NpcSim
   for (let i = 0; i < npcs.length; i++) assignDecision(npcs[i], 6.0, { isSunday: false, isRaining: false });
   updateNpcMetrics(metrics, npcs, totalDecisions, pathfindsRun, lastOverlaps, 0);
 
+  let stadiumSeatsRef: Array<import('./cricketTypes').StadiumSeat> | undefined;
+  const setStadiumSeats = (s?: Array<import('./cricketTypes').StadiumSeat>) => { stadiumSeatsRef = s; };
   const step = (gameSecondsDelta: number, realDtSec: number, timeOfDay01: number, ctx?: DecisionContext, timeSeconds?: number) => {
     const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
     simTimeFallback = timeSeconds !== undefined ? timeSeconds : simTimeFallback + gameSecondsDelta;
@@ -117,11 +120,17 @@ export function createNpcSimulation(plan: TownPlan, sharedNav?: NavGrid): NpcSim
     const rainAmt = ctx?.rainIntensity ?? (isRaining ? 0.5 : 0);
     cricket.step(gameHours, ctx?.dayIndex ?? dayNum - 1, ctx?.weekdayIndex ?? ((dayNum - 1) % 7), ctx?.year ?? 1, hour, rainAmt, ctx?.powerOnline ?? powerOnline);
 
-    // Sync citizens with active cricket match-day directives (players, umpires, staff, ticketed spectators)
+    // Sync citizens with active cricket match-day directives (players, umpires, staff, queued & ticketed spectators)
     for (const npc of npcs) {
       if (npc.activity === 'flee' || (npc.stumbleTimer ?? 0) > 0 || hasActiveSupplyTask(npc) || vmc.isNpcOnDuty(npc)) continue;
       const cd = cricket.getDirectiveForNpc(npc);
-      if (!cd) continue;
+      if (!cd) {
+        if (npc.targetKind === 'stadium') { npc.cricketPose = undefined; npc.stadiumRoute = undefined; assignDecision(npc, hour, ctx); }
+        continue;
+      }
+      npc.cricketPose = cd.cricketPose;
+      npc.stadiumRoute = cd.routeKind;
+      if (cd.seatId) npc.stadiumSeatId = cd.seatId;
       const dist = Math.hypot(npc.targetX - cd.targetX, npc.targetZ - cd.targetZ);
       if (npc.targetKind !== 'stadium' || npc.intendedActivity !== cd.activity || dist > 0.6) {
         releaseNpcSlot(npc, claimedSlots); pendingLoops.delete(npc.id);
@@ -148,12 +157,13 @@ export function createNpcSimulation(plan: TownPlan, sharedNav?: NavGrid): NpcSim
       }
       if (!npc.isMoving) npc.activityTimer -= gameHours;
       if ((npc.stumbleTimer ?? 0) > 0) continue;
-      if (npc.needsPath && (pathsThisTick < MAX_PATHFINDS_PER_TICK || gameHours > 0.25)) {
-        planNpcPath(npc, nav, buildingMap, claimedSlots, pendingLoops.get(npc.id));
+      if (npc.needsPath && (pathsThisTick < MAX_PATHFINDS_PER_TICK || gameHours > 0.25 || npc.targetKind === 'stadium')) {
+        planNpcPath(npc, nav, buildingMap, claimedSlots, pendingLoops.get(npc.id), stadiumSeatsRef);
         pendingLoops.delete(npc.id); pathsThisTick++; pathfindsRun++;
       }
       const wasMoving = npc.isMoving;
-      const speedMul = isRaining && (npc.locationKind === 'exterior' || hasActiveSupplyTask(npc)) ? 1.48 : 1.0;
+      const dutyBoost = cricket.isNpcOnMatchDuty(npc) ? 1.18 : 1.0;
+      const speedMul = (isRaining && (npc.locationKind === 'exterior' || hasActiveSupplyTask(npc)) ? 1.48 : 1.0) * dutyBoost;
       const arrived = stepNpcMovement(npc, moveDt * speedMul, buildingMap);
       if (arrived && wasMoving && npc.targetBuildingId === 'vij_mart' && (npc.intendedActivity === 'shop' || npc.intendedActivity === 'eat')) {
         supply.onCitizenArrivedAtMart(npc);
@@ -217,5 +227,5 @@ export function createNpcSimulation(plan: TownPlan, sharedNav?: NavGrid): NpcSim
     const b = buildingMap.get(buildingId);
     if (b) triggerPanic(b.x, b.z, 22, reason, 0.55);
   });
-  return { npcs, metrics, supply, vmc, cricket, step, stepPhysics, pushNpc, triggerPanic, getById: (id) => byId.get(id), getSnapshot, listSummaries, setNavGrid: (g) => { nav = g; }, setPowerOnline: (o) => { powerOnline = o; } };
+  return { npcs, metrics, supply, vmc, cricket, step, stepPhysics, pushNpc, triggerPanic, getById: (id) => byId.get(id), getSnapshot, listSummaries, setNavGrid: (g) => { nav = g; }, setStadiumSeats, setPowerOnline: (o) => { powerOnline = o; } };
 }

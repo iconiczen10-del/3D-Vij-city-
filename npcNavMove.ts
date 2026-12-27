@@ -1,11 +1,13 @@
-// npcNavMove.ts — Continuous 3D citizen waypoint steering, doorway switching, and arrival pose assignment
+// npcNavMove.ts — Continuous 3D citizen waypoint steering, doorway switching, stand step height, and arrival pose
 import type { NpcAgent, NpcPose } from './npcTypes';
+import { sampleStadiumStandY } from './stadiumElevation';
 import type { BuildingData } from './types';
 
 function poseForActivity(activity: NpcAgent['activity']): NpcPose {
   if (activity === 'sleep') return 'sleep';
   if (activity === 'sit_bench' || activity === 'spectate') return 'sit';
-  if (activity === 'work' || activity === 'cricket_duty') return 'work';
+  if (activity === 'work') return 'work';
+  if (activity === 'cricket_duty') return 'stand';
   if (activity === 'eat') return 'eat';
   if (activity === 'shop') return 'shop';
   if (activity === 'socialize') return 'chat';
@@ -73,6 +75,10 @@ export function stepNpcMovement(
       if (curB && !isInsideBuildingFootprint(curB, npc.x, npc.z, 1.04)) {
         npc.locationKind = 'exterior'; npc.buildingId = null; npc.y = 0; npc.floor = 0;
       }
+    }
+    if (npc.locationKind === 'exterior' && npc.z > 120) {
+      const standY = sampleStadiumStandY(npc.x, npc.z);
+      if (standY > 0.05) npc.y = Math.max(standY, wp.y !== undefined ? Math.min(wp.y, standY + 0.25) : standY);
     }
     if (destB && !destB.collapsed && npc.locationKind === 'exterior') {
       if (isInsideBuildingFootprint(destB, npc.x, npc.z, 1.0)) {

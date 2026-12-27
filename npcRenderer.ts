@@ -75,7 +75,7 @@ export function createNpcRenderer(
       }
 
       // Seated cricket spectators render in 4 GPU-instanced draw calls (still the exact same real citizens!)
-      const isSeatedSpectator = npc.activity === 'spectate' && !npc.isMoving && npc.z > 102;
+      const isSeatedSpectator = npc.activity === 'spectate' && !!npc.seatKey && !npc.isMoving && npc.z > 120;
       if (isSeatedSpectator) {
         rig.root.visible = false;
         crowd.addSeated(npc, elapsedSec);

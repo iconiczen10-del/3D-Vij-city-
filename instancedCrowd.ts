@@ -56,7 +56,8 @@ export function createInstancedCrowd(scene: THREE.Scene): InstancedCrowd {
       const s = a.heightScale;
       const sin = Math.sin(npc.yaw);
       const cos = Math.cos(npc.yaw);
-      const bob = Math.sin(elapsedSec * 2.6 + npc.aiTickOffset) * 0.025;
+      const cheer = npc.cricketPose === 'seat_clap';
+      const bob = Math.sin(elapsedSec * (cheer ? 6.2 : 2.6) + npc.aiTickOffset) * (cheer ? 0.09 : 0.025);
       const baseY = npc.y;
 
       // Seated torso

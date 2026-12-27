@@ -106,8 +106,8 @@ export interface NpcAgent {
   isMoving: boolean;
   aiTickOffset: number;
   rngState: number;
-  mealCounted?: boolean;
-  task?: NpcSupplyTask;
+  mealCounted?: boolean; task?: NpcSupplyTask;
+  cricketPose?: string; stadiumRoute?: 'queue' | 'seat' | 'tunnel' | 'direct'; stadiumSeatId?: string;
 }
 
 export interface NpcInspectorSnapshot {

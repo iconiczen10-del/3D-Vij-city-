@@ -6,6 +6,7 @@ import { createHeadlessActions } from './headlessActions';
 import type { ToolMode } from './breakableTypes';
 import type { BuildingGeometryReport } from './buildingGeometryCheck';
 import { createHeadlessBreakable } from './headlessBreakable';
+import { runCricketMatchChecks } from './cricketMatchChecks';
 import { findBuildingByQuery, runTownCheck } from './headlessChecks';
 import { createHeadlessCricket } from './headlessCricket';
 import { runExpansionCheck } from './headlessExpansion';
@@ -229,7 +230,12 @@ export function attachHeadlessApi(engine: TownEngine): () => void {
       ensureNav();
       engine.renderNow();
       const activeB = findContainingBuilding(engine.plan, engine.player.x, engine.player.z);
-      return runTownCheck(engine.plan, nav, runtimeErrors, engine.interior, activeB?.id ?? null);
+      const cricketReport = runCricketMatchChecks(
+        engine.npcSim.npcs,
+        engine.getStadium(),
+        engine.npcSim.cricket.getAuditData(),
+      );
+      return runTownCheck(engine.plan, nav, runtimeErrors, engine.interior, activeB?.id ?? null, cricketReport);
     },
     renderStats: () => ({ ...engine.renderEngine.getStats() }),
     benchmark: async () => (await engine.runBenchmark()) as unknown as Record<string, unknown>,

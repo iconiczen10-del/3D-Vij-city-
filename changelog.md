@@ -1,12 +1,12 @@
 # Vij Town — Changelog
 
-> **Current Release:** `v0.8.0` (2026-12-26) · **Scope:** Render Engine 3.0 (7-Bucket Profiler, Automatic Zones, Break-Safe Block Merging, Painted-Window Shells, Instanced Crowd, Low Clutter Budget & Camera Benchmark)
+> **Current Release:** `v0.8.1` (2026-12-26) · **Scope:** Cricket Engine 1.1 (Match-Day Timetable, Readiness Gate, Real Ticket Queue, Cricket Animations & Kits, Collision-Free Routes & Audit Checks)
 >
-> **Quick Jump:** [Version Index](#version-index) · [Documentation](#engine--system-documentation) · [Release Template](#future-release-format) · [Latest Release (`0.8.0`)](#080--2026-12-26)
+> **Quick Jump:** [Version Index](#version-index) · [Documentation](#engine--system-documentation) · [Release Template](#future-release-format) · [Latest Release (`0.8.1`)](#081--2026-12-26)
 
 A complete, chronological record of changes to **Vij Town**, written for both **players** (what is new, improved, or fixed in the town) and **developers / testers** (affected engines, systems, and source modules).
 
-All historical entries below (`0.1.0` → `0.8.0`) are preserved permanently in reverse chronological order.
+All historical entries below (`0.1.0` → `0.8.1`) are preserved permanently in reverse chronological order.
 
 ---
 
@@ -14,6 +14,7 @@ All historical entries below (`0.1.0` → `0.8.0`) are preserved permanently in 
 
 | Version | Date | Primary Focus | Key Engines & Systems |
 | --- | --- | --- | --- |
+| [`0.8.1`](#081--2026-12-26) | 2026-12-26 | Cricket Engine 1.1: real match-day timetable, readiness gate, ticket queue, cricket poses/kits, real routes & audit checks | Cricket 1.1, NPC 1.0, Headless |
 | [`0.8.0`](#080--2026-12-26) | 2026-12-26 | Render Engine 3.0: profiler splits, Town/Stadium zones, block merging, painted-window shells, instanced crowd & benchmark | Render 3.0, LOD, UI, Headless |
 | [`0.7.3`](#073--2026-12-26) | 2026-12-26 | Cricket Engine Milestone 2 complete: 3D ball physics, live bat/bowl UI, Vij Bank debt, Coach AI & IndexedDB archive | Cricket 1.3, Economy, Supercomputer, UI |
 | [`0.7.2`](#072--2026-12-25) | 2026-12-25 | Live Cricket Match Engine (ball-by-ball, crowd AI, records), NPC Brain match-day update & sky dome fix | Cricket 1.2, NPC Brain, Sky |
@@ -103,6 +104,17 @@ Also add a matching row at the top of the **Version Index** table above linking 
 ---
 
 ## Release History
+
+### `0.8.1` — 2026-12-26
+
+#### Fixed
+- **Real Match-Day Timetable & Readiness Gate (`cricketSimulation.ts`, `cricketNpcBrain.ts`, `cricketFieldSpots.ts`, `cricketReadiness.ts`, `cricketSimDirectives.ts`, `cricketScoreboardSync.ts`):** Citizens now depart early based on real walking distance to arrive by `13:00` (staff), `13:30` (umpires), and `14:00` (players to dressing rooms, changing, and warm-up), with ticket gates opening at `15:00`, toss at `16:30`, and play starting at `17:00` only when both teams and both umpires are physically present. Late arrivals delay the start and display why on the scoreboard. Post-match runs handshake, changing, crowd exit, and closing; non-match days send players to practice nets and staff to Board HQ. Works cleanly at `1x`, `20x`, `50x`, and when skipping days.
+- **Physical Ticket Window Queue & Serve-Only Billing (`cricketTicketQueue.ts`, `cricketTicketServe.ts`, `cricketInteractables.ts`, `engine.ts`):** Real citizens now queue in front of the ticket booth, pay only when physically served by Ticket Staff, receive a seat number, and walk to that seat. Attendance increments only once seated, so absent citizens are never charged or counted. Players can also interact with the Ticket Booth to buy a real ticket and receive a seat number.
+- **Real Cricket Animations, Ball Timing & Kits (`cricketPoses.ts`, `cricketBallTiming.ts`, `cricketKits.ts`, `cricketMatchVisuals.ts`, `npcModel.ts`, `npcPoses.ts`, `instancedCrowd.ts`):** Replaced the hunched office/laptop animation at the ground and for players/umpires everywhere with real cricket poses (batting stance & shot, running between wickets, bowling run-up & release, keeper crouch, fielding walk/run/dive/catch/throw, warm-up stretches, celebrations, handshakes, changing, and umpire signals). Synced ball motion directly to bowler release and bat hit timing. Added shared-geometry Falcons/Titans kits, pads, helmets, gloves, bats, umpire coats/hats, and staff uniforms.
+- **Collision-Free Routes & Stand Heights (`cricketRoutes.ts`, `cricketExitRoutes.ts`, `npcNavigation.ts`, `npcNavMove.ts`):** Routed spectators along road → main gate → ticket window → concourse arc outside the playing oval → side stairs → aisle → seat (and exact reverse on exit, or directly along the concourse if the match ends mid-walk). Routed players, umpires, and dugout staff through the open players' corridor clearing dressing rooms and North Stand walls. Sampled exact stand riser height on every step.
+- **Match-Day Audits in `window.game.check()` (`cricketMatchChecks.ts`, `headlessChecks.ts`, `headlessApi.ts`):** Added checks for geometry clipping/wrong stand height, spectators on the playing field, matches starting with missing players or umpires, office animations at the ground, and tickets charged to absent citizens.
+
+---
 
 ### `0.8.0` — 2026-12-26
 

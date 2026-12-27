@@ -1,4 +1,6 @@
-// npcPoses.ts — Expressive distance-LOD pose animator for citizen work, sleep, sitting, jogging, and stumble
+// npcPoses.ts — Expressive distance-LOD pose animator for citizen work, sleep, sitting, jogging, stumble, and cricket
+import { applyCricketPose, type CricketPoseName } from './cricketPoses';
+import { isPointInsideStadiumPrecinct } from './cricketRoutes';
 import type { NpcRig } from './npcModel';
 import type { NpcAgent, NpcPose } from './npcTypes';
 
@@ -9,31 +11,34 @@ function resetBody(rig: NpcRig): void {
   rig.leftLeg.rotation.set(0, 0, 0); rig.rightLeg.rotation.set(0, 0, 0);
 }
 
-/** Infers the visual rig pose from live citizen activity, movement, and stumble state. */
+function isPlayerOrUmp(occ: string): boolean {
+  return occ.startsWith('Falcons ') || occ.startsWith('Titans ') || occ === 'Umpire';
+}
+
+/** Infers the visual rig pose from live citizen activity, movement, and stumble state (NEVER 'work' for cricket). */
 export function resolveNpcPose(npc: NpcAgent): NpcPose {
   if ((npc.stumbleTimer ?? 0) > 0) return 'stumble';
   if (npc.activity === 'flee') return 'flee';
-  if (npc.pose && !npc.isMoving) return npc.pose;
   if (npc.isMoving) return npc.activity === 'jog' ? 'jog' : 'walk';
+  const forbidOffice = isPlayerOrUmp(npc.occupation) || isPointInsideStadiumPrecinct(npc.x, npc.z) || npc.activity === 'cricket_duty';
+  if (npc.pose && !(forbidOffice && npc.pose === 'work')) return npc.pose;
   const map: Partial<Record<NpcAgent['activity'], NpcPose>> = {
-    sleep: 'sleep', sit_bench: 'sit', spectate: 'sit', work: 'work', cricket_duty: 'work', eat: 'eat',
-    shop: 'shop', socialize: 'chat', jog: 'jog', stumble: 'stumble',
+    sleep: 'sleep', sit_bench: 'sit', spectate: 'sit', work: forbidOffice ? 'stand' : 'work',
+    cricket_duty: 'stand', eat: 'eat', shop: 'shop', socialize: 'chat', jog: 'jog', stumble: 'stumble',
   };
   return map[npc.activity] ?? 'stand';
 }
 
 /** Applies articulated pose transforms with distance-based animation LOD (>38m reduced, >75m transform only). */
 export function applyNpcPose(rig: NpcRig, npc: NpcAgent, elapsedSec: number, distSq: number): void {
-  rig.root.position.set(npc.x, npc.y, npc.z);
-  rig.root.rotation.y = npc.yaw;
-
+  rig.root.position.set(npc.x, npc.y, npc.z); rig.root.rotation.y = npc.yaw;
   if (distSq > 75 * 75) return;
-
-  const pose = resolveNpcPose(npc);
-  const fullLod = distSq < 38 * 38;
+  const pose = resolveNpcPose(npc); const fullLod = distSq < 38 * 38;
   const phase = elapsedSec * 2.1 + npc.aiTickOffset;
   resetBody(rig);
-
+  if (!npc.isMoving && npc.cricketPose && (npc.activity === 'cricket_duty' || npc.activity === 'spectate' || isPlayerOrUmp(npc.occupation))) {
+    applyCricketPose(rig, npc, npc.cricketPose as CricketPoseName, elapsedSec); return;
+  }
   if (pose === 'sleep') {
     // Lie flat on top of bed mattress/blanket; head rests toward pillow (-Z)
     rig.body.position.set(0, 0.14, 0.78);

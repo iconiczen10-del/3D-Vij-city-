@@ -3,9 +3,12 @@ import * as THREE from 'three';
 import { STADIUM_CENTER } from './cricketConfig';
 import type { DeliveryPhysics, UmpireSignal } from './cricketEconomyTypes';
 
+import { computeBallWorldPos, DELIVERY_TOTAL_SEC, deriveBallTimingState, type DeliveryPhase } from './cricketPoses';
+
 export interface CricketMatchVisuals {
   triggerDelivery(physics: DeliveryPhysics): void;
   update(dt: number, quality: 'low' | 'medium' | 'high'): void;
+  getPhase(): DeliveryPhase;
   dispose(): void;
 }
 
@@ -41,9 +44,9 @@ export function createCricketMatchVisuals(parent: THREE.Group): CricketMatchVisu
 
   let active = false;
   let elapsed = 0;
-  const totalDur = 2.05;
   let cur: DeliveryPhysics | null = null;
   let signalTimer = 0;
+  let curPhase: DeliveryPhase = 'idle';
 
   const drawSignal = (sig: UmpireSignal) => {
     if (!canvas || !tex || !sprite) return;
@@ -64,11 +67,11 @@ export function createCricketMatchVisuals(parent: THREE.Group): CricketMatchVisu
     ctx.fillText(info.text, canvas.width / 2, canvas.height / 2 + 2);
     tex.needsUpdate = true;
     sprite.visible = true;
-    signalTimer = 2.1;
+    signalTimer = 2.0;
   };
 
   const triggerDelivery = (physics: DeliveryPhysics) => {
-    cur = physics; elapsed = 0; active = true; ballMesh.visible = true;
+    cur = physics; elapsed = 0; active = true; ballMesh.visible = true; curPhase = 'runup';
     drawSignal('none');
   };
 
@@ -77,33 +80,16 @@ export function createCricketMatchVisuals(parent: THREE.Group): CricketMatchVisu
       signalTimer -= dt;
       if (sprite && signalTimer <= 0) sprite.visible = false;
     }
-    if (!active || !cur) return;
+    if (!active || !cur) { curPhase = 'idle'; return; }
     elapsed += dt;
-    const cx = STADIUM_CENTER.x;
-    const cz = STADIUM_CENTER.z;
-    // Phase 0..0.38: bowler release -> pitch bounce; 0.38..0.55: bounce -> bat; 0.55..1.0: bat -> shot landing
-    const t = Math.min(1, elapsed / totalDur);
-    let x = cx; let y = 1.6; let z = cz - 14.0;
-    if (t < 0.38) {
-      const f = t / 0.38;
-      x = cx - 1.1 + (cur.pitchX + 1.1) * f + Math.sin(f * Math.PI) * cur.swing;
-      z = (cz - 14.0) + (cz + cur.pitchZ - (cz - 14.0)) * f;
-      y = 1.95 * (1 - f) + 0.11 + Math.sin(f * Math.PI) * 0.45 * (quality === 'low' ? 0.7 : 1);
-    } else if (t < 0.55) {
-      const f = (t - 0.38) / 0.17;
-      x = cx + cur.pitchX * (1 - f) + Math.sin(f * Math.PI) * cur.spin * 0.5;
-      z = cz + cur.pitchZ + (cz + 8.8 - (cz + cur.pitchZ)) * f;
-      y = 0.11 + cur.bounce * f + Math.sin(f * Math.PI) * 0.28;
-    } else {
-      const f = (t - 0.55) / 0.45;
-      x = cx + cur.shotX * f;
-      z = cz + 8.8 + cur.shotZ * f;
-      y = Math.max(0.11, 0.72 * (1 - f) + Math.sin(f * Math.PI) * cur.loft);
-      if (f > 0.05 && signalTimer <= 0 && cur.signal !== 'none') drawSignal(cur.signal);
-    }
-    ballMesh.position.set(x, y, z);
-    if (elapsed >= totalDur) {
-      active = false; ballMesh.visible = false;
+    const timing = deriveBallTimingState(elapsed, DELIVERY_TOTAL_SEC);
+    curPhase = timing.phase;
+    const pos = computeBallWorldPos(timing, cur, STADIUM_CENTER.x, STADIUM_CENTER.z, quality === 'low' ? 0.72 : 1.0);
+    ballMesh.visible = pos.visible;
+    ballMesh.position.set(pos.x, pos.y, pos.z);
+    if (timing.phase === 'signal' && signalTimer <= 0 && cur.signal !== 'none') drawSignal(cur.signal);
+    if (elapsed >= DELIVERY_TOTAL_SEC) {
+      active = false; ballMesh.visible = false; curPhase = 'idle';
       if (cur.signal !== 'none' && signalTimer <= 0) drawSignal(cur.signal);
     }
   };
@@ -115,5 +101,5 @@ export function createCricketMatchVisuals(parent: THREE.Group): CricketMatchVisu
     if (sprite) parent.remove(sprite);
   };
 
-  return { triggerDelivery, update, dispose };
+  return { triggerDelivery, update, getPhase: () => curPhase, dispose };
 }

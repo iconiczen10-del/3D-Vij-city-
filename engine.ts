@@ -192,7 +192,14 @@ export function createTownEngine(
     interior = createInteriorRuntime(scene, built.doors, built.switches, built.cullEntries, mats);
     npcSim = createNpcSimulation(plan);
     matchVisuals = createCricketMatchVisuals(built.stadium.group);
-    npcSim.cricket.attachStadium(built.stadium, (ev) => { if (ev.physics) matchVisuals?.triggerDelivery(ev.physics); });
+    npcSim.cricket.attachStadium(
+      built.stadium,
+      (ev) => { if (ev.physics) matchVisuals?.triggerDelivery(ev.physics); },
+      () => matchVisuals?.getPhase() ?? 'idle',
+    );
+    const ticketBooth = built.stadium.interactables.find((it) => it.kind === 'ticket_counter');
+    if (ticketBooth) ticketBooth.onUse = () => npcSim.cricket.buyPlayerTicket().message;
+    npcSim.setStadiumSeats?.(built.stadium.seats);
     npcRenderer = createNpcRenderer(scene, npcSim, renderEngine, built.cullEntries);
     livedIn = buildLivedInWorld(plan, mats, worldGroup, npcSim.npcs);
     townLife.rebuild(livedIn.wirePerches, livedIn.chimneyTops);

@@ -1,54 +1,43 @@
-// cricketNpcBrain.ts — Match-day NPC Brain routing players, umpires, staff, and real ticket-buying spectators
-import { STADIUM_CENTER, STADIUM_GATE_POS } from './cricketConfig';
-import { MATCH_FORMATS, TICKET_PRICE, type CricketDirective, type FixtureRecord, type LiveMatchState, type MatchPhase, type TeamId } from './cricketMatchTypes';
+// cricketNpcBrain.ts — Timetable constants, travel-time departure math, attendance scorer & fixture builder
+import { MATCH_FORMATS, TICKET_PRICE, type CricketDirective, type FixtureRecord, type LiveMatchState, type TeamId } from './cricketMatchTypes';
+import type { TicketQueueState } from './cricketTicketQueue';
 import type { StadiumRuntime, StadiumSeat } from './cricketTypes';
 import type { NpcAgent } from './npcTypes';
+
+export { getNonMatchNetDirective, getPlayerMatchSpot, getStaffMatchSpot, getUmpireMatchSpot, PLAYERS_ARRIVAL_HOUR } from './cricketFieldSpots';
 
 const STAFF_TITLES = new Set([
   'Board Chairman', 'Umpire', 'Head Coach', 'Team Physio', 'Match Analyst', 'Ground Staff', 'Ticket Staff',
 ]);
 
-export function isCricketPlayer(npc: NpcAgent): boolean { return npc.occupation.startsWith('Falcons ') || npc.occupation.startsWith('Titans '); }
-export function isCricketStaff(npc: NpcAgent): boolean { return STAFF_TITLES.has(npc.occupation); }
-export function isMatchDay(weekdayIndex: number): boolean { return weekdayIndex === 2 || weekdayIndex === 5; }
+export const STAFF_ARRIVAL_HOUR = 13.0;
+export const UMPIRES_ARRIVAL_HOUR = 13.5;
+export const GATE_OPEN_HOUR = 15.0;
+export const FAN_DEPART_START_HOUR = 12.25;
+export const TOSS_HOUR = 16.5;
+export const MATCH_START_HOUR = 17.0;
+export const NON_MATCH_TRAIN_START = 9.0;
+export const NON_MATCH_TRAIN_END = 13.0;
 
-export function getCricketFieldSpot(npc: NpcAgent, indexInRole: number, phase: MatchPhase, match: LiveMatchState | null): CricketDirective {
-  const cx = STADIUM_CENTER.x; const cz = STADIUM_CENTER.z;
-  const isWarmup = phase === 'warmup';
-  if (isCricketPlayer(npc)) {
-    const isFalcon = npc.occupation.startsWith('Falcons ');
-    if (isWarmup || phase === 'rain_delay') {
-      const side = isFalcon ? -20 : 20;
-      return {
-        role: 'player', activity: 'cricket_duty', targetX: cx + side + (indexInRole % 2) * 2.4,
-        targetZ: cz - 28 + Math.floor(indexInRole / 2) * 2.2, targetY: 0, targetYaw: isFalcon ? 0.4 : -0.4,
-        reason: phase === 'rain_delay' ? 'Waiting out rain near dressing room' : 'Warming up for cricket match',
-      };
-    }
-    const inn = match?.innings;
-    if (inn && npc.id === inn.strikerId) return { role: 'player', activity: 'cricket_duty', targetX: cx, targetZ: cz + 8.8, targetY: 0, targetYaw: Math.PI, reason: 'Batting on strike' };
-    if (inn && npc.id === inn.nonStrikerId) return { role: 'player', activity: 'cricket_duty', targetX: cx + 1.5, targetZ: cz - 8.6, targetY: 0, targetYaw: 0, reason: 'Batting at non-striker end' };
-    if (inn && npc.id === inn.currentBowlerId) return { role: 'player', activity: 'cricket_duty', targetX: cx - 1.2, targetZ: cz - 14.5, targetY: 0, targetYaw: 0, reason: 'Bowling the current over' };
-    const teamId = isFalcon ? 'falcons' : 'titans';
-    if (inn && inn.bowlingTeam === teamId) {
-      if (npc.occupation.includes('Keeper')) return { role: 'player', activity: 'cricket_duty', targetX: cx, targetZ: cz + 13.8, targetY: 0, targetYaw: Math.PI, reason: 'Keeping wicket' };
-      const sp = [[18, 4], [-18, 4], [14, -12], [-14, -12]][indexInRole % 4];
-      return { role: 'player', activity: 'cricket_duty', targetX: cx + sp[0], targetZ: cz + sp[1], targetY: 0, targetYaw: Math.atan2(-sp[0], -sp[1]), reason: 'Fielding during live match' };
-    }
-    return { role: 'player', activity: 'cricket_duty', targetX: cx + (isFalcon ? -16 : 16) + (indexInRole % 2) * 2.0, targetZ: cz - 26, targetY: 0, targetYaw: 0, reason: 'Waiting in team dugout' };
-  }
-  if (npc.occupation === 'Umpire') {
-    const isMain = indexInRole % 2 === 0;
-    return { role: 'umpire', activity: 'cricket_duty', targetX: isMain ? cx + 0.5 : cx - 14.5, targetZ: isMain ? cz - 12.2 : cz + 8.5, targetY: 0, targetYaw: isMain ? 0 : Math.PI / 2, reason: isMain ? 'Umpiring at bowler end' : 'Umpiring at square leg' };
-  }
-  if (npc.occupation === 'Ticket Staff') return { role: 'staff', activity: 'cricket_duty', targetX: STADIUM_GATE_POS.x - 10.5, targetZ: STADIUM_GATE_POS.z + 1.8, targetY: 0, targetYaw: 0, reason: 'Selling match tickets' };
-  if (npc.occupation === 'Ground Staff') return { role: 'staff', activity: 'cricket_duty', targetX: cx + 22, targetZ: cz + 22, targetY: 0, targetYaw: -2.3, reason: 'Maintaining pitch and boundary rope' };
-  if (npc.occupation === 'Head Coach') return { role: 'staff', activity: 'cricket_duty', targetX: cx - 12, targetZ: cz - 25, targetY: 0, targetYaw: 0, reason: 'Coaching squad from dugout' };
-  if (npc.occupation === 'Board Chairman') return { role: 'staff', activity: 'cricket_duty', targetX: cx, targetZ: cz - 30.8, targetY: 1.44, targetYaw: 0, reason: 'Watching match from pavilion stand' };
-  return { role: 'staff', activity: 'cricket_duty', targetX: cx + (indexInRole % 2 === 0 ? -9 : 9), targetZ: cz - 25.5, targetY: 0, targetYaw: 0, reason: `${npc.occupation} on match duty` };
+export function isCricketPlayer(npc: NpcAgent): boolean {
+  return npc.occupation.startsWith('Falcons ') || npc.occupation.startsWith('Titans ');
 }
 
-/** Real-citizen attendance scorer based on mood, money, weather, free time, and friends/family playing. */
+export function isCricketStaff(npc: NpcAgent): boolean {
+  return STAFF_TITLES.has(npc.occupation);
+}
+
+export function isMatchDay(weekdayIndex: number): boolean {
+  return weekdayIndex === 2 || weekdayIndex === 5;
+}
+
+/** Estimates departure hour from real walking distance (1 game hour ~= 34.5 move-seconds at 1.15x brisk pace). */
+export function computeDepartureHour(npc: NpcAgent, targetX: number, targetZ: number, arrivalHour: number): number {
+  const dist = Math.hypot(targetX - npc.x, targetZ - npc.z);
+  const metersPerHour = Math.max(45, npc.speed * 1.15 * 34.5);
+  return Math.max(6.0, arrivalHour - dist / metersPerHour - 0.65);
+}
+
 export function evaluateSpectatorAttendance(npc: NpcAgent, allNpcs: NpcAgent[], rainIntensity: number, seed: number, dayIndex: number): number {
   if (isCricketPlayer(npc) || isCricketStaff(npc)) return -100;
   if (npc.money < TICKET_PRICE + 25 || npc.needs.energy < 22 || npc.needs.hunger > 82 || rainIntensity > 0.65) return -100;
@@ -65,8 +54,11 @@ export function evaluateSpectatorAttendance(npc: NpcAgent, allNpcs: NpcAgent[], 
   return score;
 }
 
-export function seatToDirective(seat: StadiumSeat, label: string): CricketDirective {
-  return { role: 'spectator', activity: 'spectate', targetX: seat.x, targetZ: seat.z, targetY: seat.y, targetYaw: seat.yaw, seatId: seat.id, reason: label };
+export function seatToDirective(seat: StadiumSeat, label: string, cheer = false): CricketDirective {
+  return {
+    role: 'spectator', activity: 'spectate', targetX: seat.x, targetZ: seat.z, targetY: seat.y, targetYaw: seat.yaw,
+    seatId: seat.id, cricketPose: cheer ? 'seat_clap' : undefined, routeKind: 'seat', reason: label,
+  };
 }
 
 export function buildMatchFixture(
@@ -78,45 +70,27 @@ export function buildMatchFixture(
     id: `match_y${year}_d${dayIndex}_${format}`, seed, year, dayIndex, weekday, format,
     startHour, home, away: home === 'falcons' ? 'titans' : 'falcons',
     phase: 'scheduled', winner: null, resultText: '', attendance: 0, ticketRevenue: 0,
-    rainDelayedBalls: 0, superOver: false, scoreSummary: '',
+    rainDelayedBalls: 0, superOver: false, scoreSummary: '', lateReason: null,
   };
 }
 
-export function assignMatchDayDirectives(
-  npcs: NpcAgent[], stadium: StadiumRuntime | null, live: LiveMatchState | null,
-  directives: Map<string, CricketDirective>, claimedSeats: Map<string, string>,
-  phase: FixtureRecord['phase'], dayIndex: number, rainIntensity: number, seed: number,
-  onTicketSale: () => void,
+export function syncQueueAndSeatDirectives(
+  stadium: StadiumRuntime | null, live: LiveMatchState | null, q: TicketQueueState,
+  directives: Map<string, CricketDirective>, queueSlotFn: (id: string) => { x: number; z: number; yaw: number } | null,
 ): void {
-  directives.clear();
-  let fIdx = 0; let tIdx = 0; let uIdx = 0; let sIdx = 0;
-  for (const npc of npcs) {
-    if (isCricketPlayer(npc)) directives.set(npc.id, getCricketFieldSpot(npc, npc.occupation.startsWith('Falcons ') ? fIdx++ : tIdx++, phase, live));
-    else if (npc.occupation === 'Umpire') directives.set(npc.id, getCricketFieldSpot(npc, uIdx++, phase, live));
-    else if (isCricketStaff(npc)) directives.set(npc.id, getCricketFieldSpot(npc, sIdx++, phase, live));
+  if (!stadium) return;
+  const cheer = !!(live?.lastBall?.isBoundary || live?.lastBall?.isWicket);
+  for (const npcId of q.queue) {
+    const slot = queueSlotFn(npcId);
+    if (!slot) continue;
+    directives.set(npcId, {
+      role: 'spectator', activity: 'cricket_duty', targetX: slot.x, targetZ: slot.z, targetY: 0, targetYaw: slot.yaw,
+      cricketPose: 'staff_watch', routeKind: 'queue', reason: 'Waiting in ticket queue',
+    });
   }
-  if (!stadium || phase === 'completed' || phase === 'scheduled') return;
-  if (claimedSeats.size === 0) {
-    const scored = npcs
-      .map((npc) => ({ npc, score: evaluateSpectatorAttendance(npc, npcs, rainIntensity, seed, dayIndex) }))
-      .filter((x) => x.score >= 44).sort((a, b) => b.score - a.score);
-    const seatPool = stadium.seats.filter((s) => !s.occupiedBy);
-    let cursor = 0;
-    for (const { npc } of scored) {
-      const seat: StadiumSeat | undefined = seatPool[cursor++];
-      if (!seat) break;
-      seat.occupiedBy = npc.id; claimedSeats.set(npc.id, seat.id);
-      npc.money = Math.max(0, npc.money - TICKET_PRICE);
-      if (live) { live.fixture.attendance++; live.fixture.ticketRevenue += TICKET_PRICE; }
-      onTicketSale();
-      directives.set(npc.id, seatToDirective(seat, `Watching ${live?.fixture.format ?? 'cricket'} from ${seat.stand.toUpperCase()} stand`));
-    }
-    return;
-  }
-  for (const [npcId, seatId] of claimedSeats) {
-    const seat = stadium.seats.find((s) => s.id === seatId);
+  for (const [npcId, rec] of q.served) {
+    const seat = stadium.seats.find((s) => s.id === rec.seatId);
     if (!seat) continue;
-    if (rainIntensity > 0.72) { seat.occupiedBy = null; claimedSeats.delete(npcId); continue; }
-    directives.set(npcId, seatToDirective(seat, `Watching live match (${seat.stand.toUpperCase()} stand)`));
+    directives.set(npcId, seatToDirective(seat, `Watching ${live?.fixture.format ?? 'cricket'} (${seat.stand.toUpperCase()} R${seat.row} S${seat.col})`, cheer));
   }
 }

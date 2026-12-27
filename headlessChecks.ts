@@ -1,5 +1,6 @@
 // headlessChecks.ts — Automated structural, overlap, door, room reachability, interior culling, and stuck-spot checks
 import { isPointBlocked } from './collision';
+import type { CricketMatchCheckReport } from './cricketMatchChecks';
 import { checkAllInteriors } from './interiorCheck';
 import type { InteriorRuntime } from './interiorRuntime';
 import { findPath, type NavGrid } from './pathfinder';
@@ -16,6 +17,7 @@ export function runTownCheck(
   runtimeErrors: string[],
   runtime: InteriorRuntime | null = null,
   playerBuildingId: string | null = null,
+  cricketReport?: CricketMatchCheckReport,
 ) {
   const overlappingBuildings: Array<[string, string]> = [];
   for (let i = 0; i < plan.buildings.length; i++) {
@@ -54,7 +56,8 @@ export function runTownCheck(
     visibleInteriorsWhenOutside.length === 0 &&
     activeLightCount <= 1 &&
     stuckSpots.length === 0 &&
-    runtimeErrors.length === 0;
+    runtimeErrors.length === 0 &&
+    (!cricketReport || cricketReport.ok);
   return {
     ok,
     buildingCount: plan.buildings.length,
@@ -76,6 +79,7 @@ export function runTownCheck(
     unreachableRooms: interior.unreachableRooms,
     doorsFailedToOpen: interior.doorsFailedToOpen,
     stuckSpots,
+    cricket: cricketReport ?? null,
     errors: [...runtimeErrors],
   };
 }

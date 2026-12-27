@@ -2,7 +2,10 @@
 import type { DeliveryPhysics } from './cricketEconomyTypes';
 export type TeamId = 'falcons' | 'titans';
 export type MatchFormat = 'T3' | 'T5' | 'T8' | 'T10';
-export type MatchPhase = 'scheduled' | 'warmup' | 'live' | 'rain_delay' | 'completed';
+export type MatchPhase =
+  | 'scheduled' | 'staff_arrival' | 'umpires_arrival' | 'players_arrival'
+  | 'gate_open' | 'warmup' | 'toss' | 'delayed' | 'live' | 'rain_delay'
+  | 'post_match' | 'closing' | 'completed';
 export type DeliveryOutcome = 'dot' | '1' | '2' | '3' | '4' | '6' | 'wide' | 'noball' | 'bowled' | 'caught' | 'lbw' | 'runout';
 
 export const MATCH_FORMATS: MatchFormat[] = ['T3', 'T5', 'T8', 'T10'];
@@ -82,6 +85,7 @@ export interface FixtureRecord {
   rainDelayedBalls: number;
   superOver: boolean;
   scoreSummary: string;
+  lateReason?: string | null;
 }
 
 export interface LiveMatchState {
@@ -98,6 +102,7 @@ export interface LiveMatchState {
   commentary: string[];
   ballAccumHours: number;
   superOverPlayed: boolean;
+  lateReason?: string | null;
 }
 
 export interface TeamStanding {
@@ -131,5 +136,7 @@ export interface CricketDirective {
   targetY: number;
   targetYaw: number;
   seatId?: string;
+  cricketPose?: string;
+  routeKind?: 'queue' | 'seat' | 'tunnel' | 'direct';
   reason: string;
 }

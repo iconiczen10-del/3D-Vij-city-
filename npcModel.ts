@@ -1,5 +1,6 @@
-// npcModel.ts — Lightweight shared-geometry articulated 3D citizen rig with distance-LOD animation
+// npcModel.ts — Lightweight shared-geometry articulated 3D citizen rig with cricket kits and distance-LOD animation
 import * as THREE from 'three';
+import { attachCricketKit, createCricketKitGeos, updateCricketKitVisibility, type CricketKitGeos, type CricketKitHandle } from './cricketKits';
 import { applyNpcPose } from './npcPoses';
 import type { NpcAgent } from './npcTypes';
 
@@ -13,6 +14,7 @@ export interface NpcSharedGeos {
   shadow: THREE.PlaneGeometry;
   shadowMat: THREE.MeshBasicMaterial;
   shadowTex: THREE.CanvasTexture;
+  cricketKits: CricketKitGeos;
   dispose(): void;
 }
 
@@ -26,6 +28,7 @@ export interface NpcRig {
   leftLeg: THREE.Group;
   rightLeg: THREE.Group;
   hitMesh: THREE.Mesh;
+  cricketKit?: CricketKitHandle | null;
   materials: THREE.Material[];
 }
 
@@ -52,9 +55,10 @@ export function createNpcSharedGeos(): NpcSharedGeos {
   const shadowMat = new THREE.MeshBasicMaterial({
     map: shadowTex, transparent: true, opacity: 0.78, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1,
   });
+  const cricketKits = createCricketKitGeos();
   return {
-    torso, head, hair, hat, arm, leg, shadow, shadowMat, shadowTex,
-    dispose: () => { torso.dispose(); head.dispose(); hair.dispose(); hat.dispose(); arm.dispose(); leg.dispose(); shadow.dispose(); shadowMat.dispose(); shadowTex.dispose(); },
+    torso, head, hair, hat, arm, leg, shadow, shadowMat, shadowTex, cricketKits,
+    dispose: () => { torso.dispose(); head.dispose(); hair.dispose(); hat.dispose(); arm.dispose(); leg.dispose(); shadow.dispose(); shadowMat.dispose(); shadowTex.dispose(); cricketKits.dispose(); },
   };
 }
 
@@ -98,16 +102,14 @@ export function createNpcRig(npc: NpcAgent, geos: NpcSharedGeos): NpcRig {
   const makeArm = (x: number) => {
     const g = new THREE.Group();
     g.position.set(x, 1.18, 0);
-    const m = new THREE.Mesh(geos.arm, shirtMat);
-    g.add(m);
+    g.add(new THREE.Mesh(geos.arm, shirtMat));
     body.add(g);
     return g;
   };
   const makeLeg = (x: number) => {
     const g = new THREE.Group();
     g.position.set(x, 0.65, 0);
-    const m = new THREE.Mesh(geos.leg, pantsMat);
-    g.add(m);
+    g.add(new THREE.Mesh(geos.leg, pantsMat));
     body.add(g);
     return g;
   };
@@ -115,11 +117,14 @@ export function createNpcRig(npc: NpcAgent, geos: NpcSharedGeos): NpcRig {
   const rightArm = makeArm(0.27);
   const leftLeg = makeLeg(-0.11);
   const rightLeg = makeLeg(0.11);
+  const cricketKit = attachCricketKit(npc, geos.cricketKits, head, body, leftArm, rightArm, leftLeg, rightLeg);
+  if (cricketKit) materials.push(...cricketKit.materials);
 
-  return { id: npc.id, root, body, head, leftArm, rightArm, leftLeg, rightLeg, hitMesh: torso, materials };
+  return { id: npc.id, root, body, head, leftArm, rightArm, leftLeg, rightLeg, hitMesh: torso, cricketKit, materials };
 }
 
 /** Updates articulated citizen poses with distance-based animation LOD. */
 export function animateNpcRig(rig: NpcRig, npc: NpcAgent, elapsedSec: number, distSq: number): void {
+  updateCricketKitVisibility(rig.cricketKit ?? undefined, npc);
   applyNpcPose(rig, npc, elapsedSec, distSq);
 }

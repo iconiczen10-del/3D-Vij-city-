@@ -10,14 +10,16 @@ function hqWorld(lx: number, lz: number): { x: number; z: number } {
   return { x: CRICKET_HQ_SPEC.x + lx * cos + lz * sin, z: CRICKET_HQ_SPEC.z - lx * sin + lz * cos };
 }
 
-export function registerCricketHqInteractables(rt: StadiumRuntime): void {
+export function registerCricketHqInteractables(rt: StadiumRuntime, onBuyTicket?: () => string): void {
   // Wire interactive actions onto existing stadium rooms/doors
   for (const it of rt.interactables) {
     if (it.onUse) continue;
     const doorRec = rt.doors.find((d) => d.id === `${it.id}_door` || d.id === it.id);
     it.onUse = () => {
+      if (it.kind === 'ticket_counter') {
+        return onBuyTicket ? onBuyTicket() : 'Ticket Booth: Match tickets go on sale on Wed & Sat (3:00 PM gate open).';
+      }
       if (doorRec) doorRec.isOpen = !doorRec.isOpen;
-      if (it.kind === 'ticket_counter') return 'Ticket Booth: Match tickets go on sale on Wed & Sat (5:00 PM) fixtures.';
       if (it.kind === 'food_stall') return 'Food Stall: Chai, cold drinks, and snacks open during fixtures.';
       if (it.kind === 'scoreboard_switch') {
         rt.scoreboardState.status = rt.scoreboardState.status.includes('TEST') ? 'READY • EMPTY STANDS' : 'LAMP TEST OK';
