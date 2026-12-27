@@ -10,6 +10,9 @@ import type { SkySystem } from './skySystem';
 import type { HudSnapshot, TownPlan } from './types';
 import type { WeatherSnapshot } from './weatherSystem';
 
+import { getDriveHudSnapshot } from './playerDriving';
+import { VEHICLE_CATALOG } from './transportEconomy';
+
 export function buildHudSnapshot(
   plan: TownPlan,
   player: PlayerState,
@@ -32,6 +35,15 @@ export function buildHudSnapshot(
   const ns = interior.nearestSwitch(player.x, player.z, player.floor, 3.6);
   const stats = renderEngine.getStats();
   const bs = breakable?.getStats();
+  const driveHud = getDriveHudSnapshot(npcSim.vij.fleet);
+  let nearVehicleLabel: string | null = null;
+  if (!driveHud) {
+    let bestD = 5.5;
+    for (const v of npcSim.vij.fleet.vehicles) {
+      const d = Math.hypot(v.x - player.x, v.z - player.z);
+      if (d <= bestD) { bestD = d; nearVehicleLabel = VEHICLE_CATALOG[v.kind].label; }
+    }
+  }
   return {
     timeText: date ? date.timeText : '06:00',
     phase: sky.phase,
@@ -58,5 +70,7 @@ export function buildHudSnapshot(
     supply: npcSim.supply.snapshot(_timeSeconds),
     vmc: npcSim.vmc.snapshot(),
     liveCricket: npcSim.cricket.getLiveHudState(player.x, player.z),
+    driveHud,
+    nearVehicleLabel,
   };
 }

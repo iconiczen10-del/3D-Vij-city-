@@ -28,8 +28,10 @@ import { createSupplyVisuals, type SupplyVisuals } from './supplyVisuals';
 import { createTownAudio, type AudioSettings } from './townAudio';
 import { isOnRoadOrSidewalk, SQUARE_BOUNDS } from './townConfig';
 import { generateTown } from './townLayout';
+import { createFleetTrafficRenderer, type FleetTrafficRenderer } from './fleetTrafficSync';
+import { enterNearestVehicle, exitDrivenVehicle, getDrivenVehicle, playVehicleHorn, stepDrivenVehicle, toggleDrivenHeadlights } from './playerDriving';
 import { createTownLife } from './townLife';
-import { createTrafficSystem, type TrafficSystem, type VehicleMapSnapshot } from './trafficSystem';
+import type { VehicleMapSnapshot } from './trafficSystem';
 import type { HudSnapshot, QualityLevel, TownPlan } from './types';
 import { DAY_DURATION_SECONDS, START_TIME_SECONDS } from './version';
 import { createWeatherSystem, type WeatherCondition, type WeatherSystem } from './weatherSystem';
@@ -60,6 +62,10 @@ export interface TownEngine {
   runBenchmark(onProgress?: (p: BenchmarkProgress) => void): Promise<BenchmarkResult>;
   cancelBenchmark(): void;
   recordUiMs(ms: number): void;
+  enterNearestVehicle(): boolean;
+  exitVehicle(): boolean;
+  toggleHeadlights(): boolean;
+  honkHorn(): void;
   dispose(): void;
 }
 
@@ -91,7 +97,7 @@ export function createTownEngine(
   let breakable!: BreakableEngine;
   let builtWorld: BuiltWorld | null = null;
   let livedIn: LivedInWorld | null = null;
-  let traffic: TrafficSystem | null = null;
+  let traffic: FleetTrafficRenderer | null = null;
   let supplyVisuals: SupplyVisuals | null = null;
   let matchVisuals: CricketMatchVisuals | null = null;
   let zoneMgr: ZoneManager | null = null;
@@ -170,6 +176,7 @@ export function createTownEngine(
     livedIn?.dispose(); livedIn = null;
     matchVisuals?.dispose(); matchVisuals = null;
     traffic?.dispose(); traffic = null;
+    builtWorld?.fuelStation.dispose();
     supplyVisuals?.dispose(); supplyVisuals = null;
     blockMerger?.dispose(); blockMerger = null;
     farShells?.dispose(); farShells = null;
@@ -203,7 +210,8 @@ export function createTownEngine(
     npcRenderer = createNpcRenderer(scene, npcSim, renderEngine, built.cullEntries);
     livedIn = buildLivedInWorld(plan, mats, worldGroup, npcSim.npcs);
     townLife.rebuild(livedIn.wirePerches, livedIn.chimneyTops);
-    traffic = createTrafficSystem(scene, quality, livedIn.busStops, mats);
+    traffic = createFleetTrafficRenderer(scene, quality, mats);
+    built.fuelStation.updatePrice(npcSim.vij.fleet.economy.fuelPricePerL);
     supplyVisuals = createSupplyVisuals(scene, resolveSupplyAnchors(plan));
     breakable = createBreakableEngine(scene, worldGroup, plan, built, interior, mats, renderEngine, (ev) => {
       npcSim.triggerPanic(ev.x, ev.z, ev.radius, ev.reason, ev.severity, ev.evictedBuildingId);
@@ -323,12 +331,13 @@ export function createTownEngine(
     townLife.update(dt, elapsedSec, player.x, player.z, isInside, weather.state, cal.season, sky.nightFactor, camX, camY, camZ);
     const ttr0 = nowMs();
     const trafficStats = traffic?.update(
-      dt, player.x, player.z, isInside, npcSim.npcs, weather.state, sky.nightFactor,
+      dt, npcSim.vij.fleet, player.x, player.z, sky.nightFactor,
       {
         isSphereVisible: (x, y, z, r) => renderEngine.isSphereVisible(x, y, z, r),
         classifyLod: (distSq) => renderEngine.lod.classify(distSq, true),
       },
     ) ?? { visible: 0, culled: 0 };
+    builtWorld?.fuelStation.updatePrice(npcSim.vij.fleet.economy.fuelPricePerL);
     const trafficMs = nowMs() - ttr0;
 
     // Distance-based footsteps and spatial sound update
@@ -372,7 +381,7 @@ export function createTownEngine(
 
     const td1 = nowMs();
     renderEngine.update(camera, activeB, player.x, player.z, player.yaw, zone, shellHiddenSet);
-    interior.update(dt, activeB, player.x, player.z, player.yaw, player.floor, breakable.powerOnline ? sky.nightFactor : 0, true);
+    interior.update(dt, activeB, player.x, player.z, player.yaw, player.floor, breakable.powerOnline ? sky.nightFactor : 0, true, renderEngine.glassBuildings);
     const drawCullMs = nowMs() - td1;
 
     const tci0 = nowMs();
@@ -439,8 +448,12 @@ export function createTownEngine(
       const subDt = dt / substeps;
       const tcSim0 = renderEngine.stats.nowMs();
       for (let i = 0; i < substeps; i++) {
-        stepPlayer(player, plan, subDt);
-        npcSim.stepPhysics(player, subDt);
+        if (getDrivenVehicle(npcSim.vij.fleet)) {
+          stepDrivenVehicle(player, npcSim.vij.fleet, plan, subDt);
+        } else {
+          stepPlayer(player, plan, subDt);
+          npcSim.stepPhysics(player, subDt);
+        }
       }
       npcSim.setPowerOnline(breakable.powerOnline);
       npcSim.step(gameDt, dt, cal.timeOfDay01, {
@@ -543,10 +556,15 @@ export function createTownEngine(
     runBenchmark: (onProgress) => benchmark.start(benchmarkHost, onProgress),
     cancelBenchmark: () => benchmark.cancel(benchmarkHost),
     recordUiMs: (ms) => renderEngine.stats.recordUiMs(ms),
+    enterNearestVehicle: () => { const v = enterNearestVehicle(player, npcSim.vij.fleet, 5.5); if (v) { inspectedLabel = `Driving ${v.kind}`; inspectTimer = 2.0; } return !!v; },
+    exitVehicle: () => exitDrivenVehicle(player, npcSim.vij.fleet),
+    toggleHeadlights: () => toggleDrivenHeadlights(npcSim.vij.fleet),
+    honkHorn: () => { const v = getDrivenVehicle(npcSim.vij.fleet); if (v) playVehicleHorn(v.kind); },
     dispose: () => {
       disposed = true; window.removeEventListener('resize', onResize);
       benchmark.cancel(benchmarkHost);
       zoneMgr?.dispose(); farShells?.dispose(); blockMerger?.dispose();
+      builtWorld?.fuelStation.dispose();
       renderEngine.resetScene(); npcRenderer.dispose(); breakable.dispose(); interior.dispose();
       livedIn?.dispose(); matchVisuals?.dispose(); townLife.dispose(); traffic?.dispose(); supplyVisuals?.dispose();
       weatherVisuals.dispose(); weathering.dispose(); townAudio.dispose(); mats.dispose(); sky.dispose(); rs.dispose();

@@ -37,14 +37,18 @@ export function buildStadiumBoothInterior(
     return;
   }
   if (id === 'booth_ticket') {
-    addSolidProp(group, out, `${id}_cnt`, cx, cz, yaw, 0, -0.35, 0.08, w - 1.2, 0.98, 0.68, woodMat);
-    const glass = new THREE.Mesh(new THREE.BoxGeometry(w - 1.4, 0.72, 0.05), mats.winDay);
-    glass.position.set(0, 1.42, -0.35); group.add(glass);
+    addSolidProp(group, out, `${id}_cnt`, cx, cz, yaw, 0, -0.35, 0.08, w - 1.1, 0.96, 0.65, woodMat);
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(w - 1.1, 0.14, 0.18), mats.solid('#1b6e42', 0.52, 0.12));
+    frame.position.set(0, 2.28, -0.35); group.add(frame);
     return;
   }
   if (id === 'stall_food') {
-    addSolidProp(group, out, `${id}_cnt`, cx, cz, yaw, 0, -0.3, 0.08, w - 1.1, 0.96, 0.7, mats.solid('#a65d2e', 0.62, 0.06));
-    addSolidProp(group, out, `${id}_sh`, cx, cz, yaw, 0, -d / 2 + 0.52, 0.08, w - 1.2, 1.65, 0.46, metalMat);
+    addSolidProp(group, out, `${id}_cnt`, cx, cz, yaw, 0, -0.3, 0.08, w - 1.0, 0.94, 0.72, mats.solid('#b35a2a', 0.62, 0.06));
+    addSolidProp(group, out, `${id}_sh`, cx, cz, yaw, 0, -d / 2 + 0.52, 0.08, w - 1.1, 1.65, 0.46, metalMat);
+    const snackBox = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.34, 0.42), mats.solid('#f2c14e', 0.5, 0.06));
+    snackBox.position.set(-0.9, 1.18, -0.3); group.add(snackBox);
+    const drinkCr = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.38, 0.42), mats.solid('#c83e32', 0.46, 0.08));
+    drinkCr.position.set(0.8, 1.2, -0.3); group.add(drinkCr);
     return;
   }
   if (id === 'room_umpires' || id === 'room_scoreboard') {

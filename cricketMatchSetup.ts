@@ -11,10 +11,11 @@ import {
 import type { NpcAgent } from './npcTypes';
 
 export function hashRng(seed: number): () => number {
-  let s = (seed >>> 0) || 123456789;
+  let s = (Math.imul((seed >>> 0) || 123456789, 0x9e3779b1) >>> 0) || 987654321;
   return () => {
     s ^= s << 13; s ^= s >>> 17; s ^= s << 5;
-    return ((s >>> 0) & 0x0fffffff) / 0x10000000;
+    s = Math.imul(s ^ (s >>> 15), 0x2c1b3c6d) >>> 0;
+    return (s & 0x0fffffff) / 0x10000000;
   };
 }
 

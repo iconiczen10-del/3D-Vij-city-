@@ -4,7 +4,7 @@ import { STADIUM_CENTER } from './cricketConfig';
 import { applyDailyBankDebtService, auditBoardTreasury, postTreasuryTx } from './cricketEconomy';
 import type { LiveMatchHudState, ManualBallInput, PlayRoleMode } from './cricketEconomyTypes';
 import { formatOvers, startLiveMatch, stepLiveMatchBall } from './cricketMatchEngine';
-import { TICKET_PRICE, type BallEvent, type CricketDirective, type FixtureRecord, type LiveMatchState, type MatchPhase } from './cricketMatchTypes';
+import { BALL_INTERVAL_HOURS, TICKET_PRICE, type BallEvent, type CricketDirective, type FixtureRecord, type LiveMatchState, type MatchPhase } from './cricketMatchTypes';
 import {
   buildMatchFixture, evaluateSpectatorAttendance, FAN_DEPART_START_HOUR, GATE_OPEN_HOUR, isMatchDay,
   MATCH_START_HOUR, PLAYERS_ARRIVAL_HOUR, TOSS_HOUR, UMPIRES_ARRIVAL_HOUR,
@@ -35,7 +35,7 @@ export interface CricketSimulation {
   getFixtures(fromDay: number, year: number): FixtureRecord[];
   getLiveHudState(px: number, pz: number): LiveMatchHudState | null;
   getRecordsSnapshot(powerOnline: boolean): Record<string, unknown>;
-  getAuditData(): { startedWithMissing: number; lateStartReason: string | null; absentTicketsCharged: string[] };
+  getAuditData(): { startedWithMissing: number; lateStartReason: string | null; absentTicketsCharged: string[]; matchesEndingBefore22: number; foodSales: number };
   snapshot(): Record<string, unknown>;
 }
 
@@ -61,6 +61,7 @@ export function createCricketSimulation(npcs: NpcAgent[], seed: number): Cricket
     records.ticketRevenueTotal = archive.treasury.ticketRevenue; records.boardBalance = archive.treasury.balance;
   };
   const completeLive = (m: LiveMatchState, hour: number) => {
+    m.fixture.endedAtHour = Number(hour.toFixed(2));
     finalizeCricketRecords(seed, records, archive, m, npcs, ticketQ.seatedIds);
     lastCompletedDay = m.fixture.dayIndex; completedAtHour = hour; curPhase = 'post_match'; lateReason = null; playMode = 'watch';
   };
@@ -111,12 +112,21 @@ export function createCricketSimulation(npcs: NpcAgent[], seed: number): Cricket
     } else if (!readiness.ready && live.innings.legalBalls === 0 && live.inningsNum === 1) {
       curPhase = 'delayed'; lateReason = readiness.lateReason; live.lateReason = lateReason; live.fixture.lateReason = lateReason;
     } else if (playMode === 'watch') {
-      lateReason = null; live.lateReason = null; live.fixture.lateReason = null; live.ballAccumHours += gameHours; let guard = 0;
-      while ((live.fixture.phase as MatchPhase) !== 'completed' && live.ballAccumHours >= 0.04 && guard++ < 60) {
-        if (!checkMatchReadiness(npcs).ready && live.innings.legalBalls === 0 && live.inningsNum === 1) startedWithMissing++;
-        live.ballAccumHours -= 0.04; const ev = stepLiveMatchBall(live, rainIntensity > 0.72, undefined, coachPlans()); if (ev) recordBall(live, ev);
+      lateReason = null; live.lateReason = null; live.fixture.lateReason = null;
+      if ((live.inningsBreakHoursLeft ?? 0) > 0) {
+        live.inningsBreakHoursLeft = Math.max(0, (live.inningsBreakHoursLeft ?? 0) - gameHours);
+        curPhase = 'innings_break';
+        live.fixture.phase = 'innings_break';
+        if (live.inningsBreakHoursLeft === 0) { curPhase = 'live'; live.fixture.phase = 'live'; }
+      } else {
+        curPhase = 'live';
+        live.ballAccumHours += gameHours; let guard = 0;
+        while ((live.fixture.phase as MatchPhase) !== 'completed' && (live.inningsBreakHoursLeft ?? 0) <= 0 && live.ballAccumHours >= BALL_INTERVAL_HOURS && guard++ < 60) {
+          if (!checkMatchReadiness(npcs).ready && live.innings.legalBalls === 0 && live.inningsNum === 1) startedWithMissing++;
+          live.ballAccumHours -= BALL_INTERVAL_HOURS; const ev = stepLiveMatchBall(live, rainIntensity > 0.72, undefined, coachPlans()); if (ev) recordBall(live, ev);
+        }
+        if ((live.fixture.phase as MatchPhase) === 'completed') completeLive(live, hour);
       }
-      if ((live.fixture.phase as MatchPhase) === 'completed') completeLive(live, hour);
     }
     populateCricketDirectives(npcs, stadium, live, ticketQ, directives, hour, curPhase, true, deliveryPhaseFn?.() ?? 'idle');
     syncCricketScoreboard(stadium, live, records, curPhase, lateReason, ticketQ.seatedIds.size, ticketQ.queue.length, hour, dayIndex, powerOnline);
@@ -132,7 +142,13 @@ export function createCricketSimulation(npcs: NpcAgent[], seed: number): Cricket
     getFixtures: (fromDay, year) => { const out: FixtureRecord[] = []; for (let d = fromDay; d < fromDay + 40; d++) { const wd = d % 7; if (wd === 2 || wd === 5) out.push(buildMatchFixture(seed, records.completed.length + out.length, d, wd === 2 ? 'Wed' : 'Sat', year, MATCH_START_HOUR)); } return out; },
     getLiveHudState: (px, pz) => (!live || (live.fixture.phase as MatchPhase) === 'completed') ? null : { active: true, mode: playMode, format: live.fixture.format, phase: live.fixture.phase, batting: live.innings.team, runs: live.innings.runs, wickets: live.innings.wickets, overs: formatOvers(live.innings.legalBalls), target: live.innings.target, lastText: lateReason ?? live.lastBall?.commentary ?? live.commentary[0] ?? 'Match live', signal: live.lastBall?.physics?.signal ?? 'none', nearStadium: Math.hypot(px - STADIUM_CENTER.x, pz - STADIUM_CENTER.z) < 64 },
     getRecordsSnapshot: (p) => buildSupercomputerSnapshot(p, records, archive, auditBoardTreasury(archive.treasury), coachPlans()),
-    getAuditData: () => ({ startedWithMissing, lateStartReason: lateReason, absentTicketsCharged: auditAbsentTicketCharges(ticketQ) }),
+    getAuditData: () => ({
+      startedWithMissing,
+      lateStartReason: lateReason,
+      absentTicketsCharged: auditAbsentTicketCharges(ticketQ),
+      matchesEndingBefore22: records.completed.filter((f) => typeof f.endedAtHour === 'number' && f.endedAtHour < 22.0).length,
+      foodSales: ticketQ.served.size,
+    }),
     snapshot: () => ({ phase: curPhase, lateReason, queueLength: ticketQ.queue.length, ticketsSold: ticketQ.served.size, seatedSpectators: ticketQ.seatedIds.size, liveMatch: live && (live.fixture.phase as MatchPhase) !== 'completed' ? { id: live.fixture.id, format: live.fixture.format, phase: live.fixture.phase, batting: live.innings.team, runs: live.innings.runs, wickets: live.innings.wickets, overs: formatOvers(live.innings.legalBalls), attendance: live.fixture.attendance, lateReason: live.lateReason ?? null } : null, records: { ...records, completed: records.completed.slice(0, 12) }, onDutyCount: directives.size }),
   };
 }

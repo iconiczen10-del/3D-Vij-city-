@@ -1,4 +1,5 @@
 // playerController.ts — First-person SimGod movement, multi-floor stair elevation, look rotation, and door proximity
+import { clampToCityBounds } from './cityPerimeter';
 import { PLAYER_RADIUS, resolveCollision } from './collision';
 import { sampleFloorY } from './floorHeight';
 import type { TownPlan } from './types';
@@ -55,9 +56,10 @@ export function stepPlayer(p: PlayerState, plan: TownPlan, dt: number): { moved:
   const vz = (-cos * forward - sin * strafe) * speed;
 
   const res = resolveCollision(plan, p.x + vx * dt, p.z + vz * dt, PLAYER_RADIUS, p.floor);
-  const movedDist = Math.hypot(res.x - p.x, res.z - p.z);
-  p.x = res.x;
-  p.z = res.z;
+  const clamped = clampToCityBounds(res.x, res.z, 1.2);
+  const movedDist = Math.hypot(clamped.x - p.x, clamped.z - p.z);
+  p.x = clamped.x;
+  p.z = clamped.z;
 
   const elev = sampleFloorY(plan, p.x, p.z, p.y);
   p.y += (elev.y - p.y) * Math.min(1, dt * 16);

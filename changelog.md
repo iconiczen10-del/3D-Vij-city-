@@ -1,12 +1,12 @@
 # Vij Town — Changelog
 
-> **Current Release:** `v0.8.1` (2026-12-26) · **Scope:** Cricket Engine 1.1 (Match-Day Timetable, Readiness Gate, Real Ticket Queue, Cricket Animations & Kits, Collision-Free Routes & Audit Checks)
+> **Current Release:** `v0.9.0` (2026-12-26) · **Scope:** Vij Mega Update (City Lock & Minimap, Safe-Area Phone UI, High-Only Glass, 50/25 Workforce & Chain of Command, Vij Motors & Fuel Station, Transport Engine 1.0, NPC Brain 2.0, Cricket Fixes & Redesigned Board HQ)
 >
-> **Quick Jump:** [Version Index](#version-index) · [Documentation](#engine--system-documentation) · [Release Template](#future-release-format) · [Latest Release (`0.8.1`)](#081--2026-12-26)
+> **Quick Jump:** [Version Index](#version-index) · [Documentation](#engine--system-documentation) · [Release Template](#future-release-format) · [Latest Release (`0.9.0`)](#090--2026-12-26)
 
 A complete, chronological record of changes to **Vij Town**, written for both **players** (what is new, improved, or fixed in the town) and **developers / testers** (affected engines, systems, and source modules).
 
-All historical entries below (`0.1.0` → `0.8.1`) are preserved permanently in reverse chronological order.
+All historical entries below (`0.1.0` → `0.9.0`) are preserved permanently in reverse chronological order.
 
 ---
 
@@ -14,6 +14,7 @@ All historical entries below (`0.1.0` → `0.8.1`) are preserved permanently in 
 
 | Version | Date | Primary Focus | Key Engines & Systems |
 | --- | --- | --- | --- |
+| [`0.9.0`](#090--2026-12-26) | 2026-12-26 | Vij Mega Update: locked border & route minimap, phone UI, High glass, 50/25 jobs, Vij Motors & fuel, Transport 1.0, NPC Brain 2.0, 4-over cricket & HQ dome/bat tower | Transport 1.0, NPC 2.0, Cricket, Render, UI |
 | [`0.8.1`](#081--2026-12-26) | 2026-12-26 | Cricket Engine 1.1: real match-day timetable, readiness gate, ticket queue, cricket poses/kits, real routes & audit checks | Cricket 1.1, NPC 1.0, Headless |
 | [`0.8.0`](#080--2026-12-26) | 2026-12-26 | Render Engine 3.0: profiler splits, Town/Stadium zones, block merging, painted-window shells, instanced crowd & benchmark | Render 3.0, LOD, UI, Headless |
 | [`0.7.3`](#073--2026-12-26) | 2026-12-26 | Cricket Engine Milestone 2 complete: 3D ball physics, live bat/bowl UI, Vij Bank debt, Coach AI & IndexedDB archive | Cricket 1.3, Economy, Supercomputer, UI |
@@ -104,6 +105,17 @@ Also add a matching row at the top of the **Version Index** table above linking 
 ---
 
 ## Release History
+
+### `0.9.0` — 2026-12-26
+- **City Lock & Minimap**: Locked Vij city perimeter with visible fences, border trees, and closed road ends clamping player, citizens, and vehicles. Upgraded minimap and interactive map with city border, districts (Town, East, Stadium), Vij Motors and Fuel Station POIs, 8 bus stops, vehicles, facing cone, zoom, pan, and tap-to-route navigation.
+- **Phone UI & Safe Areas**: Added compact safe-area insets, smaller default HUD scale with continuous size slider (`60%–120%`), scrollable panels with sticky close buttons, and camera-event isolation on every HUD surface.
+- **High Quality Glass**: Added forward-view see-through glass for the nearest 4 buildings within 45m on High quality (no extra lights, showing rooms/furniture/people from outside); Low and Medium remain strictly inside-only.
+- **Workforce & Chain of Command**: Balanced roster to 75 citizens with exact **50 jobs, 25 students, 0 retired** across Cricket, companies, civic departments, shops (Bakery Owner runs the stadium food stall on match days), and Transport. Added daily/weekly hiring, firing, promotion, raises, quits, and student recruitment.
+- **Vij Motors & Fuel Station**: Built glass showroom displaying cycles, scooters, bikes, autos, and cars plus a repair bay, and an East District fuel station with pumps, live updating price board, attendant, and queue.
+- **Transport Engine 1.0**: Unified owned vehicle fleet (`fleetTrafficSync.ts`) with zero driverless moving vehicles, fuel consumption and empty-tank pushing to the fuel station, 2 bus routes across 8 sheltered stops with fares and seat caps, 2 hail-able rickshaws, near-only animation LOD, and SimGod driving mode with joystick plus Horn, Lights, and Exit buttons.
+- **NPC Brain 2.0**: Daily planner selecting walk, bus, rickshaw, own vehicle, or lifts by distance, money, weather, lateness, and ownership; bad-experience memory; balanced vehicle savings goals over multiple days; and safe outdoor showroom purchasing.
+- **Cricket Fixes & Board HQ Redesign**: Locked fixtures to **4 overs a side (`T4`)**, 3 wickets all out, max 2 overs per bowler, keeper excluded from bowling, **3 real seconds per ball at 1x**, **30 game-minute innings break**, 17:00 start, and improved RNG mixing so matches finish ~22:00–23:00. Added striped Falcons and banded Titans jersey textures, distinct caps/helmets, deeper dressing-room locker flow, open ticket and food booths staffed by Ticket Staff and Bakery Owner, and redesigned Vij Cricket Board HQ with a curved glass front, crimson cricket-ball dome with raised white seam, and willow bat-shaped tower kept visible across zones.
+- **Checks**: Extended `window.game.check()` (`vijCheck.ts`) to audit border violations, driverless moving vehicles, clipping vehicles, cross-zone HQ visibility, workforce counts (50/25/0), and matches ending before 22:00.
 
 ### `0.8.1` — 2026-12-26
 

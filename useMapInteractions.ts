@@ -1,7 +1,7 @@
-// useMapInteractions.ts — Pointer drag pan, wheel zoom, two-finger pinch zoom, hover cursor, and click hit-testing for TownMapModal
+// useMapInteractions.ts — Pointer drag pan, wheel zoom, pinch zoom, hover cursor, tap-to-inspect, and tap-to-route
 import { useRef, useState, type MutableRefObject, type PointerEvent, type RefObject, type WheelEvent } from 'react';
 import type { TownEngine } from './engine';
-import { clampMapCamera, hitTestMap, zoomAtScreenPoint, type MapCamera, type MapSelection } from './mapCamera';
+import { clampMapCamera, hitTestMap, screenToWorld, zoomAtScreenPoint, type MapCamera, type MapSelection } from './mapCamera';
 import type { MapLandmarkInfo } from './mapCatalog';
 
 export function useMapInteractions(
@@ -11,6 +11,7 @@ export function useMapInteractions(
   engine: TownEngine | null,
   landmarks: MapLandmarkInfo[],
   onSelect: (sel: MapSelection) => void,
+  onRouteTap: (wx: number, wz: number, label?: string) => void,
   onRedraw: () => void,
 ) {
   const ptrs = useRef<Map<number, { x: number; y: number }>>(new Map());
@@ -69,7 +70,21 @@ export function useMapInteractions(
     const wasSingle = ptrs.current.size === 1;
     ptrs.current.delete(e.pointerId);
     if (wasSingle && dragRef.current && dragRef.current.moved < 7) {
-      onSelect(hitTestMap(pt.x, pt.y, camRef.current, sizeRef.current.w, sizeRef.current.h, engine.plan, landmarks, engine.npcSim.npcs, engine.getVehicles()));
+      const hit = hitTestMap(pt.x, pt.y, camRef.current, sizeRef.current.w, sizeRef.current.h, engine.plan, landmarks, engine.npcSim.npcs, engine.getVehicles());
+      if (hit) {
+        onSelect(hit);
+        if (hit.kind === 'building') {
+          const b = engine.plan.buildings.find((x) => x.id === hit.id);
+          if (b) onRouteTap(b.door.approachX, b.door.approachZ, b.name);
+        } else if (hit.kind === 'landmark') {
+          const lm = landmarks.find((x) => x.id === hit.id);
+          if (lm) onRouteTap(lm.x, lm.z, lm.name);
+        }
+      } else {
+        onSelect(null);
+        const [wx, wz] = screenToWorld(camRef.current, sizeRef.current.w, sizeRef.current.h, pt.x, pt.y);
+        onRouteTap(wx, wz);
+      }
     }
     if (ptrs.current.size === 0) { dragRef.current = null; setCursor('grab'); }
   };

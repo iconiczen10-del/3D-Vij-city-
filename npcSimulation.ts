@@ -14,12 +14,13 @@ import type { PlayerState } from './playerController';
 import { createSupplyChain, type SupplyChain } from './supplyChain';
 import { hasActiveSupplyTask, workerTaskSummary } from './supplyWorkers';
 import { createCricketSimulation, type CricketSimulation } from './cricketSimulation';
+import { createVijSystems, type VijSystems } from './vijSystems';
 import { createVmcSimulation, type VmcSimulation } from './vmcSimulation';
 import type { BuildingData, TownPlan } from './types';
 import { DAY_DURATION_SECONDS } from './version';
 
 export interface NpcSimulation {
-  readonly npcs: NpcAgent[]; readonly metrics: NpcSimMetrics; readonly supply: SupplyChain; readonly vmc: VmcSimulation; readonly cricket: CricketSimulation;
+  readonly npcs: NpcAgent[]; readonly metrics: NpcSimMetrics; readonly supply: SupplyChain; readonly vmc: VmcSimulation; readonly cricket: CricketSimulation; readonly vij: VijSystems;
   step(gameSecondsDelta: number, realDtSec: number, timeOfDay01: number, ctx?: DecisionContext, timeSeconds?: number): void;
   stepPhysics(player: PlayerState | null, realDtSec: number, pvx?: number, pvz?: number): number;
   pushNpc(id: string, vx: number, vz: number): boolean;
@@ -40,6 +41,7 @@ export function createNpcSimulation(plan: TownPlan, sharedNav?: NavGrid): NpcSim
   const supply = createSupplyChain(npcs, buildingMap);
   const vmc = createVmcSimulation(npcs, plan.buildings);
   const cricket = createCricketSimulation(npcs, plan.seed);
+  const vij = createVijSystems(npcs);
   let powerOnline = true;
   const claimedSlots = new Map<string, string>();
   const seats = buildBenchSeats(plan); const jogLoop = buildJogLoop(plan);
@@ -119,6 +121,8 @@ export function createNpcSimulation(plan: TownPlan, sharedNav?: NavGrid): NpcSim
     vmc.step(gameHours, dayNum, hour, isSunday, powerOnline, buildingMap);
     const rainAmt = ctx?.rainIntensity ?? (isRaining ? 0.5 : 0);
     cricket.step(gameHours, ctx?.dayIndex ?? dayNum - 1, ctx?.weekdayIndex ?? ((dayNum - 1) % 7), ctx?.year ?? 1, hour, rainAmt, ctx?.powerOnline ?? powerOnline);
+    const nightFactor = hour < 5.5 || hour > 19.5 ? 1 : hour < 6.5 || hour > 18.5 ? 0.5 : 0;
+    vij.step(Math.max(0, Math.min(2.5, gameSecondsDelta)), ctx?.dayIndex ?? dayNum - 1, hour, isRaining, nightFactor);
 
     // Sync citizens with active cricket match-day directives (players, umpires, staff, queued & ticketed spectators)
     for (const npc of npcs) {
@@ -227,5 +231,5 @@ export function createNpcSimulation(plan: TownPlan, sharedNav?: NavGrid): NpcSim
     const b = buildingMap.get(buildingId);
     if (b) triggerPanic(b.x, b.z, 22, reason, 0.55);
   });
-  return { npcs, metrics, supply, vmc, cricket, step, stepPhysics, pushNpc, triggerPanic, getById: (id) => byId.get(id), getSnapshot, listSummaries, setNavGrid: (g) => { nav = g; }, setStadiumSeats, setPowerOnline: (o) => { powerOnline = o; } };
+  return { npcs, metrics, supply, vmc, cricket, vij, step, stepPhysics, pushNpc, triggerPanic, getById: (id) => byId.get(id), getSnapshot, listSummaries, setNavGrid: (g) => { nav = g; }, setStadiumSeats, setPowerOnline: (o) => { powerOnline = o; } };
 }

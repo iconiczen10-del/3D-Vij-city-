@@ -1,4 +1,5 @@
 // npcPhysics.ts — Solid citizen-vs-citizen and player-vs-citizen impulse physics, stumble, and wall clamping
+import { clampToCityBounds } from './cityPerimeter';
 import { PLAYER_RADIUS, resolveCollision } from './collision';
 import type { NpcAgent } from './npcTypes';
 import type { PlayerState } from './playerController';
@@ -57,7 +58,8 @@ export function resolveNpcPhysics(
         n.pose = 'stumble'; n.seatKey = null; n.activity = 'stumble'; n.activityTimer = 0.25;
       }
       const next = resolveCollision(plan, n.x + vx * dt, n.z + vz * dt, n.radius ?? NPC_RADIUS, n.floor);
-      n.x = next.x; n.z = next.z;
+      const cl = clampToCityBounds(next.x, next.z, 1.0);
+      n.x = cl.x; n.z = cl.z;
       n.vx = next.collided ? vx * 0.15 : vx * damping;
       n.vz = next.collided ? vz * 0.15 : vz * damping;
     } else {

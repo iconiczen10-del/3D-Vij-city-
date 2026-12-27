@@ -9,6 +9,7 @@ import { createHeadlessBreakable } from './headlessBreakable';
 import { runCricketMatchChecks } from './cricketMatchChecks';
 import { findBuildingByQuery, runTownCheck } from './headlessChecks';
 import { createHeadlessCricket } from './headlessCricket';
+import { runVijMegaCheck } from './vijCheck';
 import { runExpansionCheck } from './headlessExpansion';
 import { buildNavGrid, findPath } from './pathfinder';
 import { getNearestDoor } from './playerController';
@@ -235,7 +236,8 @@ export function attachHeadlessApi(engine: TownEngine): () => void {
         engine.getStadium(),
         engine.npcSim.cricket.getAuditData(),
       );
-      return runTownCheck(engine.plan, nav, runtimeErrors, engine.interior, activeB?.id ?? null, cricketReport);
+      const vijReport = runVijMegaCheck(engine);
+      return runTownCheck(engine.plan, nav, runtimeErrors, engine.interior, activeB?.id ?? null, cricketReport, vijReport);
     },
     renderStats: () => ({ ...engine.renderEngine.getStats() }),
     benchmark: async () => (await engine.runBenchmark()) as unknown as Record<string, unknown>,

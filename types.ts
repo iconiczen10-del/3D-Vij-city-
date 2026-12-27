@@ -91,4 +91,6 @@ export interface HudSnapshot {
   supply?: import('./supplyTypes').SupplySnapshot;
   vmc?: import('./vmcTypes').VmcSnapshot;
   liveCricket?: import('./cricketEconomyTypes').LiveMatchHudState | null;
+  driveHud?: import('./playerDriving').ActiveDriveHud | null;
+  nearVehicleLabel?: string | null;
 }

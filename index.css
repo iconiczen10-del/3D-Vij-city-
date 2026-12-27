@@ -1,4 +1,4 @@
-/* index.css — Global Tailwind stylesheet, mobile landscape viewport locks, and notch safe-area insets */
+/* index.css — Global Tailwind stylesheet, dynamic viewport locks, notch safe-area insets, and panel scroll styling */
 @import "tailwindcss";
 
 html,
@@ -7,7 +7,7 @@ body,
   margin: 0;
   padding: 0;
   width: 100%;
-  height: 100%;
+  height: 100dvh;
   overflow: hidden;
   background: #1b242c;
   overscroll-behavior: none;
@@ -21,8 +21,23 @@ canvas {
 }
 
 .hud-safe {
-  padding-top: max(12px, env(safe-area-inset-top));
-  padding-right: max(12px, env(safe-area-inset-right));
-  padding-bottom: max(12px, env(safe-area-inset-bottom));
-  padding-left: max(12px, env(safe-area-inset-left));
+  padding-top: max(8px, env(safe-area-inset-top));
+  padding-right: max(8px, env(safe-area-inset-right));
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+  padding-left: max(8px, env(safe-area-inset-left));
+}
+
+.hud-scroll {
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(230, 196, 120, 0.35) transparent;
+}
+
+.hud-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+
+.hud-scroll::-webkit-scrollbar-thumb {
+  background: rgba(230, 196, 120, 0.35);
+  border-radius: 999px;
 }

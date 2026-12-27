@@ -25,6 +25,13 @@ export function getStaffMatchSpot(npc: NpcAgent, idx: number, closing: boolean):
       reason: closing ? 'Locking up pitch equipment' : 'Preparing pitch and boundary rope',
     };
   }
+  if (npc.occupation === 'Bakery Owner') {
+    return {
+      role: 'staff', activity: 'cricket_duty', targetX: cx + 22, targetZ: 109.2,
+      targetY: 0, targetYaw: Math.PI, cricketPose: 'ticket_desk', routeKind: 'direct',
+      reason: closing ? 'Closing stadium food booth' : 'Serving snacks at stadium food stall',
+    };
+  }
   if (npc.occupation === 'Board Chairman') {
     return {
       role: 'staff', activity: 'cricket_duty', targetX: cx + 16.5, targetZ: cz - 31.0,
@@ -51,9 +58,9 @@ export function getPlayerMatchSpot(
 
   if (phase === 'players_arrival' || (hour >= PLAYERS_ARRIVAL_HOUR && hour < 14.5) || phase === 'closing') {
     return {
-      role: 'player', activity: 'cricket_duty', targetX: room.doorX + (indexInTeam - 1.5) * 1.1,
-      targetZ: room.doorZ + 0.4, targetY: 0, targetYaw: Math.PI, cricketPose: 'change_clothes', routeKind: 'tunnel',
-      reason: phase === 'closing' ? 'Changing back into street clothes' : 'Changing into match kit in dressing room',
+      role: 'player', activity: 'cricket_duty', targetX: room.doorX + (indexInTeam - 1.5) * 0.95,
+      targetZ: room.doorZ - 1.6, targetY: 0, targetYaw: Math.PI, cricketPose: 'change_clothes', routeKind: 'tunnel',
+      reason: phase === 'closing' ? 'At locker changing back into street clothes' : 'Opening locker & padding up in dressing room',
     };
   }
   if (phase === 'post_match') {

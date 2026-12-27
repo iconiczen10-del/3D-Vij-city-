@@ -49,13 +49,13 @@ export function stepLiveMatchBall(
   const { roll: r, edge } = applyManualPlayModifier(rng(), rawEdge, manualInput);
 
   let outcome: DeliveryOutcome = 'dot'; let runs = 0; let legal = true; let isWicket = false; let isBoundary = false;
-  if (r < 0.04) { outcome = 'wide'; runs = 1; legal = false; }
-  else if (r < 0.065) { outcome = 'noball'; runs = 1; legal = false; }
-  else if (r < Math.max(0.11, 0.175 - edge * 0.14)) {
+  if (r < 0.045) { outcome = 'wide'; runs = 1; legal = false; }
+  else if (r < 0.075) { outcome = 'noball'; runs = 1; legal = false; }
+  else if (r < Math.max(0.095, 0.125 - edge * 0.10)) {
     const wRoll = rng();
     outcome = wRoll < 0.35 ? 'bowled' : wRoll < 0.72 ? 'caught' : wRoll < 0.88 ? 'lbw' : 'runout';
     isWicket = true;
-  } else if (r < 0.46 - edge * 0.15) outcome = 'dot';
+  } else if (r < 0.44 - edge * 0.15) outcome = 'dot';
   else if (r < 0.67) { outcome = '1'; runs = 1; }
   else if (r < 0.79) { outcome = '2'; runs = 2; }
   else if (r < 0.82) { outcome = '3'; runs = 3; }
@@ -114,7 +114,9 @@ function advanceInningsIfDone(match: LiveMatchState, coachPlans?: Partial<Record
     match.firstInningsRuns = inn.runs; match.prevInningsSummary = summary;
     match.innings = createInnings(inn.bowlingTeam, inn.team, match.players, inn.maxBalls, inn.runs + 1, coachPlans?.[inn.bowlingTeam], coachPlans?.[inn.team]);
     match.inningsNum = 2;
-    match.commentary.unshift(`Innings break: ${summary}. Target ${inn.runs + 1}.`);
+    match.inningsBreakHoursLeft = 0.5;
+    match.fixture.phase = 'innings_break';
+    match.commentary.unshift(`Innings break (30 min): ${summary}. Target ${inn.runs + 1}.`);
   } else if (match.inningsNum === 2) {
     match.secondInningsRuns = inn.runs;
     if (inn.runs > match.firstInningsRuns) finishMatch(match, inn.team, `${teamName(inn.team)} won by ${WICKETS_ALL_OUT - inn.wickets} wkts`);

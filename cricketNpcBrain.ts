@@ -7,7 +7,7 @@ import type { NpcAgent } from './npcTypes';
 export { getNonMatchNetDirective, getPlayerMatchSpot, getStaffMatchSpot, getUmpireMatchSpot, PLAYERS_ARRIVAL_HOUR } from './cricketFieldSpots';
 
 const STAFF_TITLES = new Set([
-  'Board Chairman', 'Umpire', 'Head Coach', 'Team Physio', 'Match Analyst', 'Ground Staff', 'Ticket Staff',
+  'Board Chairman', 'Umpire', 'Head Coach', 'Team Physio', 'Match Analyst', 'Ground Staff', 'Ticket Staff', 'Bakery Owner',
 ]);
 
 export const STAFF_ARRIVAL_HOUR = 13.0;
@@ -47,7 +47,7 @@ export function evaluateSpectatorAttendance(npc: NpcAgent, allNpcs: NpcAgent[], 
   if (npc.needs.happiness > 55) score += 12;
   if (npc.personality === 'sociable' || npc.personality === 'cheerful' || npc.personality === 'energetic') score += 16;
   if (npc.personality === 'reserved') score -= 12;
-  if (npc.occupation === 'Student' || npc.occupation === 'Retired') score += 12;
+  if (npc.occupation === 'Student') score += 14;
   if (rainIntensity > 0.2) score -= 24;
   const playerIds = new Set(allNpcs.filter(isCricketPlayer).map((p) => p.id));
   if (npc.relations.some((r) => playerIds.has(r.targetId) && r.strength >= 50)) score += 32;

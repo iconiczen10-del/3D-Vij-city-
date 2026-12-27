@@ -1,18 +1,20 @@
 // cricketMatchTypes.ts — Data contracts for 4-a-side fixtures, live ball-by-ball simulation, and league records
 import type { DeliveryPhysics } from './cricketEconomyTypes';
 export type TeamId = 'falcons' | 'titans';
-export type MatchFormat = 'T3' | 'T5' | 'T8' | 'T10';
+export type MatchFormat = 'T4' | 'T3' | 'T5' | 'T8' | 'T10';
 export type MatchPhase =
   | 'scheduled' | 'staff_arrival' | 'umpires_arrival' | 'players_arrival'
-  | 'gate_open' | 'warmup' | 'toss' | 'delayed' | 'live' | 'rain_delay'
+  | 'gate_open' | 'warmup' | 'toss' | 'delayed' | 'live' | 'innings_break' | 'rain_delay'
   | 'post_match' | 'closing' | 'completed';
 export type DeliveryOutcome = 'dot' | '1' | '2' | '3' | '4' | '6' | 'wide' | 'noball' | 'bowled' | 'caught' | 'lbw' | 'runout';
 
-export const MATCH_FORMATS: MatchFormat[] = ['T3', 'T5', 'T8', 'T10'];
-export const MAX_OVERS_BY_FORMAT: Record<MatchFormat, number> = { T3: 3, T5: 5, T8: 8, T10: 10 };
-export const MAX_BOWLER_OVERS: Record<MatchFormat, number> = { T3: 1, T5: 2, T8: 3, T10: 4 };
+export const MATCH_FORMATS: MatchFormat[] = ['T4'];
+export const MAX_OVERS_BY_FORMAT: Record<MatchFormat, number> = { T4: 4, T3: 4, T5: 4, T8: 4, T10: 4 };
+export const MAX_BOWLER_OVERS: Record<MatchFormat, number> = { T4: 2, T3: 2, T5: 2, T8: 2, T10: 2 };
 export const TICKET_PRICE = 20;
 export const WICKETS_ALL_OUT = 3;
+export const INNINGS_BREAK_HOURS = 0.5; // 30 game minutes
+export const BALL_INTERVAL_HOURS = 0.1; // 3 real seconds at 1x (DAY_DURATION_SECONDS = 720)
 
 export interface PlayerMatchStats {
   npcId: string;
@@ -86,6 +88,7 @@ export interface FixtureRecord {
   superOver: boolean;
   scoreSummary: string;
   lateReason?: string | null;
+  endedAtHour?: number;
 }
 
 export interface LiveMatchState {
@@ -103,6 +106,7 @@ export interface LiveMatchState {
   ballAccumHours: number;
   superOverPlayed: boolean;
   lateReason?: string | null;
+  inningsBreakHoursLeft?: number;
 }
 
 export interface TeamStanding {

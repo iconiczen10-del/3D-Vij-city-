@@ -13,7 +13,7 @@ export function createEmptyArchive(seed: number): SupercomputerArchive {
     seed, version: ARCHIVE_VERSION,
     treasury: createEmptyTreasury(),
     careers: {},
-    formatRecords: { T3: mkFmt(), T5: mkFmt(), T8: mkFmt(), T10: mkFmt() },
+    formatRecords: { T4: mkFmt(), T3: mkFmt(), T5: mkFmt(), T8: mkFmt(), T10: mkFmt() },
     attendanceLog: [],
     injuryLog: [],
     ballArchive: [],
@@ -80,7 +80,7 @@ export function recordFormatStats(
   topBatter: { player: string; runs: number } | null,
   topBowler: { player: string; wickets: number; runs: number } | null,
 ): void {
-  const rec = archive.formatRecords[format];
+  const rec = (archive.formatRecords[format] ??= { matches: 0, highTeamScore: 0, highPlayerRuns: null, bestBowling: null });
   rec.matches++;
   if (teamMaxScore > rec.highTeamScore) rec.highTeamScore = teamMaxScore;
   if (topBatter && (!rec.highPlayerRuns || topBatter.runs > rec.highPlayerRuns.runs)) {

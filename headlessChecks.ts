@@ -18,6 +18,7 @@ export function runTownCheck(
   runtime: InteriorRuntime | null = null,
   playerBuildingId: string | null = null,
   cricketReport?: CricketMatchCheckReport,
+  vijReport?: import('./vijCheck').VijMegaCheckReport,
 ) {
   const overlappingBuildings: Array<[string, string]> = [];
   for (let i = 0; i < plan.buildings.length; i++) {
@@ -57,7 +58,8 @@ export function runTownCheck(
     activeLightCount <= 1 &&
     stuckSpots.length === 0 &&
     runtimeErrors.length === 0 &&
-    (!cricketReport || cricketReport.ok);
+    (!cricketReport || cricketReport.ok) &&
+    (!vijReport || vijReport.ok);
   return {
     ok,
     buildingCount: plan.buildings.length,
@@ -80,6 +82,7 @@ export function runTownCheck(
     doorsFailedToOpen: interior.doorsFailedToOpen,
     stuckSpots,
     cricket: cricketReport ?? null,
+    vij: vijReport ?? null,
     errors: [...runtimeErrors],
   };
 }

@@ -1,18 +1,35 @@
 // HudOverlays.tsx — Active room/door caption, door open & light switch buttons, and WebGL context notice
 import React from 'react';
-import { DoorOpen, Lightbulb, LightbulbOff } from 'lucide-react';
+import { Car, DoorOpen, Lightbulb, LightbulbOff } from 'lucide-react';
+import { DrivingHud } from './DrivingHud';
 import type { HudSnapshot } from './types';
 
 interface HudBottomCenterProps {
   hud: HudSnapshot;
   onToggleDoor(doorId: string): void;
   onToggleLight(roomId: string): void;
+  onEnterVehicle?(): void;
+  onHorn?(): void;
+  onLights?(): void;
+  onExitVehicle?(): void;
 }
 
-export const HudBottomCenter: React.FC<HudBottomCenterProps> = ({ hud, onToggleDoor, onToggleLight }) => {
-  const { insideRoom, nearBuilding, actionDoor, actionSwitch, inspectedLabel, powerOnline } = hud;
+export const HudBottomCenter: React.FC<HudBottomCenterProps> = ({
+  hud, onToggleDoor, onToggleLight, onEnterVehicle, onHorn, onLights, onExitVehicle,
+}) => {
+  const { insideRoom, nearBuilding, actionDoor, actionSwitch, inspectedLabel, powerOnline, driveHud, nearVehicleLabel } = hud;
   const blackout = powerOnline === false;
-  if (!insideRoom && !nearBuilding && !actionDoor && !actionSwitch && !inspectedLabel && !blackout) return null;
+  if (driveHud) {
+    return (
+      <DrivingHud
+        drive={driveHud}
+        onHorn={() => onHorn?.()}
+        onLights={() => onLights?.()}
+        onExit={() => onExitVehicle?.()}
+      />
+    );
+  }
+  if (!insideRoom && !nearBuilding && !actionDoor && !actionSwitch && !inspectedLabel && !blackout && !nearVehicleLabel) return null;
 
   return (
     <div className="pointer-events-auto flex flex-col items-center gap-1.5">
@@ -27,6 +44,16 @@ export const HudBottomCenter: React.FC<HudBottomCenterProps> = ({ hud, onToggleD
         </div>
       )}
       <div className="flex flex-wrap items-center justify-center gap-1.5">
+        {nearVehicleLabel && (
+          <button
+            type="button"
+            onClick={() => onEnterVehicle?.()}
+            className="flex min-h-[38px] items-center gap-1.5 rounded-md border border-[#e6c478]/50 bg-[#12181d]/90 px-3 py-1.5 text-xs font-medium text-[#e6c478] hover:bg-[#1e272e]"
+          >
+            <Car className="h-3.5 w-3.5" />
+            <span>Drive {nearVehicleLabel}</span>
+          </button>
+        )}
         {actionDoor && (
           <button
             type="button"

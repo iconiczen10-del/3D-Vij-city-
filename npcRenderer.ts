@@ -53,9 +53,11 @@ export function createNpcRenderer(
     for (let i = 0; i < rigs.length; i++) {
       const npc = sim.npcs[i];
       const rig = rigs[i];
-      // Indoors: render ONLY when the player is inside the host building
+      // Indoors: render when player is inside host building OR visible through High-tier see-through glass
       if (npc.locationKind === 'interior') {
-        if (!activeBuildingId || npc.buildingId !== activeBuildingId) {
+        const inActive = !!activeBuildingId && npc.buildingId === activeBuildingId;
+        const inGlass = !!npc.buildingId && renderEngine.glassBuildings.has(npc.buildingId);
+        if (!inActive && !inGlass) {
           rig.root.visible = false;
           culled++;
           continue;

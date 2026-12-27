@@ -1,17 +1,20 @@
-// mapRenderer.ts — High-DPI light-theme cartographic base layer, building footprints, scale bar, and overlay pass
+// mapRenderer.ts — High-DPI cartographic base layer with locked border, districts, POIs, route line, and scale bar
+import { DISTRICT_ZONES, TRANSPORT_POI_MARKERS } from './cityPerimeter';
+import { STADIUM_BOUNDS, STADIUM_CENTER, STADIUM_OVAL, STADIUM_PARKING_BOUNDS } from './cricketConfig';
 import { type MapCamera, type MapSelection, worldToScreen } from './mapCamera';
 import { CATEGORY_STYLES, MAP_COLORS, type MapLandmarkInfo } from './mapCatalog';
 import { drawMapOverlays } from './mapMarkers';
+import { drawMapRoute, type ActiveMapRoute } from './mapRoutePlanner';
 import type { NpcAgent } from './npcTypes';
-import { STADIUM_BOUNDS, STADIUM_CENTER, STADIUM_OVAL, STADIUM_PARKING_BOUNDS } from './cricketConfig';
 import { EAST_PARK_BOUNDS, MARKET_BOUNDS, PWD_YARD_BOUNDS, VMC_PARKING_BOUNDS } from './townExpansionConfig';
-import type { TownPlan } from './types';
 import type { VehicleMapSnapshot } from './trafficSystem';
+import type { TownPlan } from './types';
 
 export interface FullMapDrawArgs {
   ctx: CanvasRenderingContext2D; cam: MapCamera; width: number; height: number; dpr: number;
   plan: TownPlan; landmarks: MapLandmarkInfo[]; npcs: NpcAgent[]; vehicles: VehicleMapSnapshot[];
   playerX: number; playerZ: number; playerYaw: number; selection: MapSelection;
+  route?: ActiveMapRoute | null;
 }
 
 function drawZoneRect(
@@ -33,10 +36,8 @@ function drawZoneRect(
 function drawScaleBar(ctx: CanvasRenderingContext2D, cam: MapCamera, width: number, height: number): void {
   const meters = [5, 10, 20, 25, 50, 100].find((c) => c * cam.zoom >= 52 && c * cam.zoom <= 135) ?? 20;
   const pxW = meters * cam.zoom;
-  const x = width - pxW - 64;
-  const y = height - 18;
-  ctx.save();
-  ctx.strokeStyle = '#5f6368'; ctx.lineWidth = 2;
+  const x = width - pxW - 64; const y = height - 18;
+  ctx.save(); ctx.strokeStyle = '#5f6368'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.lineTo(x, y); ctx.lineTo(x + pxW, y); ctx.lineTo(x + pxW, y - 4); ctx.stroke();
   ctx.font = '600 10px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
   ctx.strokeStyle = MAP_COLORS.halo; ctx.lineWidth = 3; ctx.strokeText(`${meters} m`, x + pxW / 2, y - 3);
@@ -45,15 +46,15 @@ function drawScaleBar(ctx: CanvasRenderingContext2D, cam: MapCamera, width: numb
 }
 
 export function drawFullTownMap(a: FullMapDrawArgs): void {
-  const { ctx, cam, width, height, dpr, plan, landmarks, npcs, vehicles, selection } = a;
-  ctx.save();
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const { ctx, cam, width, height, dpr, plan, landmarks, npcs, vehicles, selection, route } = a;
+  ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = MAP_COLORS.land; ctx.fillRect(0, 0, width, height);
 
-  // Land base
-  ctx.fillStyle = MAP_COLORS.land;
-  ctx.fillRect(0, 0, width, height);
+  // District shading zones (Town, East, Stadium)
+  for (const dz of DISTRICT_ZONES) {
+    drawZoneRect(ctx, cam, width, height, dz.bounds, dz.tint, 'rgba(55,65,81,0.22)', true);
+  }
 
-  // Parks, plazas, utility yards & parking
   drawZoneRect(ctx, cam, width, height, plan.park, MAP_COLORS.park, MAP_COLORS.parkBorder);
   drawZoneRect(ctx, cam, width, height, EAST_PARK_BOUNDS, MAP_COLORS.park, MAP_COLORS.parkBorder);
   drawZoneRect(ctx, cam, width, height, plan.square, MAP_COLORS.plaza, '#d3cec2');
@@ -63,7 +64,7 @@ export function drawFullTownMap(a: FullMapDrawArgs): void {
   drawZoneRect(ctx, cam, width, height, VMC_PARKING_BOUNDS, '#e0e3e7', '#c2c7cc');
   drawZoneRect(ctx, cam, width, height, STADIUM_BOUNDS, '#e5e9e4', '#b4bfb2');
   drawZoneRect(ctx, cam, width, height, STADIUM_PARKING_BOUNDS, '#e0e3e7', '#c2c7cc');
-  // Cricket Stadium oval outfield + boundary rope + 22-yard pitch strip
+
   const [stX, stY] = worldToScreen(cam, width, height, STADIUM_CENTER.x, STADIUM_CENTER.z);
   ctx.fillStyle = '#9fd196'; ctx.strokeStyle = '#6da664'; ctx.lineWidth = 1.4;
   ctx.beginPath(); ctx.ellipse(stX, stY, STADIUM_OVAL.rx * cam.zoom, STADIUM_OVAL.rz * cam.zoom, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
@@ -73,16 +74,13 @@ export function drawFullTownMap(a: FullMapDrawArgs): void {
   const pw = Math.max(2, 3.2 * cam.zoom); const ph = Math.max(4, 20.12 * cam.zoom);
   ctx.fillRect(stX - pw / 2, stY - ph / 2, pw, ph);
 
-  // Pond & central fountain water
   const [pondX, pondY] = worldToScreen(cam, width, height, plan.park.pondX, plan.park.pondZ);
   ctx.fillStyle = MAP_COLORS.water; ctx.strokeStyle = MAP_COLORS.waterBorder; ctx.lineWidth = 1.3;
   ctx.beginPath(); ctx.arc(pondX, pondY, plan.park.pondR * cam.zoom, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-
   const [ftX, ftY] = worldToScreen(cam, width, height, 0, 0);
   ctx.fillStyle = MAP_COLORS.water;
   ctx.beginPath(); ctx.arc(ftX, ftY, Math.max(2.5, plan.square.fountainR * cam.zoom), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
-  // Roads: casing pass, fill pass, dashed centerlines
   const roadRect = (r: TownPlan['roads'][number], extra: number) => {
     const rw = (r.width + extra) * cam.zoom;
     if (r.axis === 'h') {
@@ -108,7 +106,12 @@ export function drawFullTownMap(a: FullMapDrawArgs): void {
     ctx.restore();
   }
 
-  // Building footprints & door ticks
+  // Locked city boundary border
+  const [bx1, by1] = worldToScreen(cam, width, height, plan.bounds.minX, plan.bounds.minZ);
+  const [bx2, by2] = worldToScreen(cam, width, height, plan.bounds.maxX, plan.bounds.maxZ);
+  ctx.save(); ctx.strokeStyle = '#374151'; ctx.lineWidth = 2.4; ctx.setLineDash([8, 5]);
+  ctx.strokeRect(bx1, by1, bx2 - bx1, by2 - by1); ctx.restore();
+
   for (const b of plan.buildings) {
     const [x1, y1] = worldToScreen(cam, width, height, b.minX, b.minZ);
     const [x2, y2] = worldToScreen(cam, width, height, b.maxX, b.maxZ);
@@ -116,24 +119,25 @@ export function drawFullTownMap(a: FullMapDrawArgs): void {
     ctx.fillStyle = b.collapsed ? MAP_COLORS.collapsedFill : CATEGORY_STYLES[b.category].footprint;
     ctx.fillRect(x1, y1, x2 - x1, y2 - y1);
     ctx.strokeStyle = sel ? MAP_COLORS.selected : MAP_COLORS.bldgStroke;
-    ctx.lineWidth = sel ? 2.4 : 1;
-    ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
-    if (!b.collapsed && cam.zoom >= 3.0) {
-      const [dx, dy] = worldToScreen(cam, width, height, b.door.x, b.door.z);
-      ctx.fillStyle = '#5f6368';
-      ctx.fillRect(dx - 2, dy - 2, 4, 4);
-    }
+    ctx.lineWidth = sel ? 2.4 : 1; ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
   }
 
-  // Count indoor occupants per building for pin badges
+  // Transport POIs (Fuel Station & Vij Motors)
+  for (const poi of TRANSPORT_POI_MARKERS) {
+    const [px, py] = worldToScreen(cam, width, height, poi.x, poi.z);
+    ctx.fillStyle = poi.color; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(px, py, 8.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ffffff'; ctx.font = '700 9px system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(poi.glyph, px, py + 0.5);
+  }
+
+  drawMapRoute(ctx, route, (x, z) => worldToScreen(cam, width, height, x, z), false);
+
   const indoorCounts = new Map<string, number>();
   for (let i = 0; i < npcs.length; i++) {
     const n = npcs[i];
-    if (n.locationKind === 'interior' && n.buildingId) {
-      indoorCounts.set(n.buildingId, (indoorCounts.get(n.buildingId) ?? 0) + 1);
-    }
+    if (n.locationKind === 'interior' && n.buildingId) indoorCounts.set(n.buildingId, (indoorCounts.get(n.buildingId) ?? 0) + 1);
   }
-
   drawMapOverlays({ ctx, cam, width, height, plan, landmarks, npcs, vehicles, indoorCounts, playerX: a.playerX, playerZ: a.playerZ, playerYaw: a.playerYaw, selection });
   drawScaleBar(ctx, cam, width, height);
   ctx.restore();

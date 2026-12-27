@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { buildBuildingDetails, type BuildingDetailHandle } from './buildBuildingDetails';
 import type { WeatheringMaterials } from './buildingWeathering';
+import { buildCityPerimeter } from './cityPerimeter';
 import { buildCivicMesh } from './buildCivic';
 import { buildCommercialMesh } from './buildCommercial';
 import { buildCricketHqMesh } from './buildCricketHq';
@@ -10,8 +11,10 @@ import { buildGround } from './buildGround';
 import { buildHomeMesh } from './buildHomes';
 import { buildInteriorMesh, type BuildingCullEntry, type DoorMeshBinding, type FurnitureHitBinding, type SwitchMeshBinding } from './buildInteriorMesh';
 import { buildExpansionWorld } from './buildExpansionWorld';
+import { buildFuelStation, type FuelStationHandle } from './buildFuelStation';
 import { buildPowerPlantMesh } from './buildPowerPlant';
 import { buildProps } from './buildProps';
+import { buildVijMotors } from './buildVijMotors';
 import { buildExpansionShopMesh, buildVmcMesh } from './buildVmc';
 import type { StadiumRuntime } from './cricketTypes';
 import type { InstanceTransform } from './instancedRenderingManager';
@@ -42,6 +45,7 @@ export interface BuiltWorld {
   lampMeshes: THREE.InstancedMesh[];
   detailHandles: BuildingDetailHandle[];
   stadium: StadiumRuntime;
+  fuelStation: FuelStationHandle;
 }
 
 export function populateWorldGroup(
@@ -125,12 +129,15 @@ export function populateWorldGroup(
   const builtProps = buildProps(plan, mats, group, renderEngine);
   buildExpansionWorld(plan, mats, group);
   const stadium = buildCricketStadium(plan, mats, group);
+  buildCityPerimeter(plan, mats, group);
+  buildVijMotors(mats, group);
+  const fuelStation = buildFuelStation(mats, group);
   renderEngine?.configureWorld(plan.buildings, cullEntries);
   return {
     doors, switches, cullEntries, furnitureHits, buildingRigs,
     fountainGroup: builtProps.fountainGroup, gazeboGroup: builtProps.gazeboGroup,
     hillMat, treeHandles: builtProps.treeHandles, bloomMesh: builtProps.bloomMesh,
     propsGroup: builtProps.group, flowerMeshes: builtProps.flowerMeshes, lampMeshes: builtProps.lampMeshes,
-    detailHandles, stadium,
+    detailHandles, stadium, fuelStation,
   };
 }

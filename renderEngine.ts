@@ -3,6 +3,7 @@ import type * as THREE from 'three';
 import type { BuildingCullEntry } from './buildInteriorMesh';
 import { ClutterBudgetController } from './clutterBudget';
 import { FrustumCullingManager } from './frustumCullingManager';
+import { selectHighGlassBuildings } from './highGlassManager';
 import { InstancedRenderingManager } from './instancedRenderingManager';
 import { updateInteriorVisibility } from './interiorCull';
 import { LodManager } from './lodManager';
@@ -22,12 +23,16 @@ export class RenderEngine {
   public readonly stats = new RenderStats();
   public enableFrustum = true;
   public enableOcclusion = true;
+  public quality: QualityLevel = 'medium';
+  public glassBuildings = new Set<string>();
   private interiorEntries: BuildingCullEntry[] = [];
   private totalBuildingInteriors = 0;
 
   public setQuality(q: QualityLevel): void {
+    this.quality = q;
     this.lod.setQuality(q);
     this.clutter.setQuality(q);
+    if (q !== 'high') this.glassBuildings.clear();
     this.frustum.markDirty();
   }
 
@@ -111,15 +116,17 @@ export class RenderEngine {
     for (let i = 0; i < entries.length; i++) {
       const e = entries[i];
       if (e.object.userData.collapsed) { e.object.visible = false; continue; }
-      if (zone === 'stadium' && e.kind === 'building') { e.object.visible = false; continue; }
+      const keepAcrossZones = e.id === 'cricket_hq';
+      if (zone === 'stadium' && e.kind === 'building' && !keepAcrossZones) { e.object.visible = false; continue; }
       if (zone === 'stadium' && (e.id === 'square_fountain' || e.id === 'park_gazebo')) { e.object.visible = false; continue; }
-      if (shellHidden && shellHidden.has(e.id)) { e.object.visible = false; continue; }
-      const show = e.inFrustum && !e.occluded;
+      if (shellHidden && shellHidden.has(e.id) && !keepAcrossZones) { e.object.visible = false; continue; }
+      const show = keepAcrossZones ? e.inFrustum : (e.inFrustum && !e.occluded);
       e.object.visible = show;
       if (show) visibleObjects++;
     }
 
-    updateInteriorVisibility(this.interiorEntries, activeBuilding, px, pz, yaw);
+    this.glassBuildings = selectHighGlassBuildings(this.interiorEntries, activeBuilding, px, pz, yaw, this.quality);
+    updateInteriorVisibility(this.interiorEntries, activeBuilding, px, pz, yaw, this.glassBuildings);
     let visibleInteriors = 0;
     for (let i = 0; i < this.interiorEntries.length; i++) {
       const ie = this.interiorEntries[i];

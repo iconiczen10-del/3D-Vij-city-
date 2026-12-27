@@ -5,6 +5,7 @@ import type { MaterialLib } from './materialLib';
 import type { NpcAgent } from './npcTypes';
 import type { SeasonName } from './calendarSystem';
 import type { TownPlan } from './types';
+import { BUS_STOPS_8 } from './transportRoutes';
 
 export interface WirePerch {
   x: number;
@@ -316,14 +317,10 @@ export function buildLivedInWorld(
     }
   }
 
-  // 5) Marked Town Bus Stops on the inner ring road (±24) + South Cricket Stadium Stop
-  const busStops: BusStop[] = [
-    { id: 'stop_square_s', x: 0, z: 29.2, roadAxis: 'h', roadCoord: 24, dir: 1 },
-    { id: 'stop_square_n', x: 0, z: -29.2, roadAxis: 'h', roadCoord: -24, dir: -1 },
-    { id: 'stop_west', x: -29.2, z: 0, roadAxis: 'v', roadCoord: -24, dir: 1 },
-    { id: 'stop_east', x: 29.2, z: 0, roadAxis: 'v', roadCoord: 24, dir: -1 },
-    { id: 'stop_stadium', x: 8, z: 106.4, roadAxis: 'h', roadCoord: 100, dir: 1 },
-  ];
+  // 5) All 8 sheltered Town, East District & Cricket Stadium Bus Stops
+  const busStops: BusStop[] = BUS_STOPS_8.map((s) => ({
+    id: s.id, x: s.x, z: s.z, roadAxis: s.roadAxis, roadCoord: s.roadCoord, dir: s.dir,
+  }));
   for (const st of busStops) {
     const ry = st.roadAxis === 'h' ? 0 : Math.PI / 2;
     pushCyl(darkMetalGeos, st.x, 1.4, st.z, 0.09, 2.8, 0.09);

@@ -17,7 +17,7 @@ export interface InteriorRuntime {
   nearestDoor(x: number, z: number, floor: number, maxDist?: number): DoorMeshBinding | null;
   nearestSwitch(x: number, z: number, floor: number, maxDist?: number): SwitchMeshBinding | null;
   tapRaycast(ndcX: number, ndcY: number, camera: THREE.Camera, px: number, pz: number, floor: number): string | null;
-  update(dt: number, activeBuilding: BuildingData | null, px: number, pz: number, yaw: number, floor: number, nightFactor: number, skipCull?: boolean): void;
+  update(dt: number, activeBuilding: BuildingData | null, px: number, pz: number, yaw: number, floor: number, nightFactor: number, skipCull?: boolean, seeThroughIds?: Set<string>): void;
   setPowerChecker(fn: () => boolean): void;
   setDoorSoundCallback(fn: (isOpen: boolean, x: number, z: number) => void): void;
   dispose(): void;
@@ -117,7 +117,7 @@ export function createInteriorRuntime(
     }
     return null;
   };
-  const update = (dt: number, activeBuilding: BuildingData | null, px: number, pz: number, yaw: number, floor: number, nightFactor: number, skipCull = false) => {
+  const update = (dt: number, activeBuilding: BuildingData | null, px: number, pz: number, yaw: number, floor: number, nightFactor: number, skipCull = false, seeThroughIds?: Set<string>) => {
     const rate = Math.min(1, dt * 7.0);
     for (const d of doors) {
       if (d.data.broken) continue;
@@ -128,7 +128,7 @@ export function createInteriorRuntime(
         applyDoorVisual(d);
       }
     }
-    if (!skipCull) visibleInteriors = updateInteriorVisibility(cullEntries, activeBuilding, px, pz, yaw);
+    if (!skipCull) visibleInteriors = updateInteriorVisibility(cullEntries, activeBuilding, px, pz, yaw, seeThroughIds);
     else {
       let vc = 0;
       for (let i = 0; i < cullEntries.length; i++) if (cullEntries[i].interiorGroup.visible) vc++;
@@ -136,13 +136,15 @@ export function createInteriorRuntime(
     }
 
     const bId = activeBuilding?.id ?? '';
-    // Swap exterior window panes: transparent glass ONLY inside the active building, opaque reflective/glowing outside
-    if (bId !== lastWinBuildingId) {
-      lastWinBuildingId = bId;
+    const glassSig = seeThroughIds && seeThroughIds.size > 0 ? `${bId}|${Array.from(seeThroughIds).sort().join(',')}` : bId;
+    // Transparent glass ONLY inside active building or High-tier nearest-4 in-view buildings; opaque reflective elsewhere
+    if (glassSig !== lastWinBuildingId) {
+      lastWinBuildingId = glassSig;
       for (let i = 0; i < cullEntries.length; i++) {
         const e = cullEntries[i];
         if (!e.windowMesh) continue;
-        if (bId && e.building.id === bId && !e.building.collapsed) {
+        const isGlass = !!seeThroughIds && seeThroughIds.has(e.building.id);
+        if (((bId && e.building.id === bId) || isGlass) && !e.building.collapsed) {
           e.windowMesh.material = mats.glassPane;
         } else {
           const useCool = e.building.category === 'office' || e.building.category === 'hospital' || e.building.category === 'bank' || e.building.category === 'utility';
