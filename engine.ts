@@ -284,7 +284,7 @@ export function createTownEngine(
         }
         livedIn?.setClutterVisible(vis && zone === 'town');
       },
-      setSmokeAndBirdsVisible: (vis) => townLife.setLowShed(!vis || zone === 'stadium'),
+      setSmokeAndBirdsVisible: (vis) => townLife.setLowShed(!vis || zone !== 'town'),
       setLampsAndWiresVisible: (vis) => {
         if (builtWorld) {
           for (const lm of builtWorld.lampMeshes) lm.visible = vis && zone === 'town';
@@ -312,8 +312,13 @@ export function createTownEngine(
     if (builtWorld) {
       builtWorld.stadium.group.visible = zone === 'stadium';
       builtWorld.propsGroup.visible = zone === 'town';
+      builtWorld.imperialGroup.visible = zone === 'imperial';
+      builtWorld.highwayGroup.visible = true;
+      builtWorld.expansionGroup.visible = zone === 'town';
+      builtWorld.vijMotorsGroup.visible = zone === 'town';
+      builtWorld.fuelStation.group.visible = zone === 'town';
       for (const dh of builtWorld.detailHandles) {
-        if (zone === 'stadium' || dh.building.collapsed || quality === 'low' || shellHiddenSet.has(dh.building.id)) {
+        if (zone !== 'town' || dh.building.collapsed || quality === 'low' || shellHiddenSet.has(dh.building.id)) {
           dh.secondaryGroup.visible = false; continue;
         }
         const dx = dh.building.x - camX;

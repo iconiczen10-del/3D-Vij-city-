@@ -1,5 +1,6 @@
 // pathfinder.ts — Deterministic 2D grid BFS pathfinder for door reachability checks and walkTo()
 import { isPointBlocked, PLAYER_RADIUS } from './collision';
+import { CONNECTED_WORLD_BOUNDS } from './imperialConfig';
 import type { TownPlan } from './types';
 
 export interface NavGrid {
@@ -12,10 +13,11 @@ export interface NavGrid {
 }
 
 export function buildNavGrid(plan: TownPlan, step = 1.6): NavGrid {
-  const minX = plan.bounds.minX;
-  const minZ = plan.bounds.minZ;
-  const cols = Math.ceil((plan.bounds.maxX - minX) / step);
-  const rows = Math.ceil((plan.bounds.maxZ - minZ) / step);
+  const b = CONNECTED_WORLD_BOUNDS;
+  const minX = b.minX;
+  const minZ = b.minZ;
+  const cols = Math.ceil((b.maxX - minX) / step);
+  const rows = Math.ceil((b.maxZ - minZ) / step);
   const blocked = new Uint8Array(cols * rows);
   for (let r = 0; r < rows; r++) {
     const wz = minZ + (r + 0.5) * step;

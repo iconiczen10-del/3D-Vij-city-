@@ -12,6 +12,7 @@ import { buildHomeMesh } from './buildHomes';
 import { buildInteriorMesh, type BuildingCullEntry, type DoorMeshBinding, type FurnitureHitBinding, type SwitchMeshBinding } from './buildInteriorMesh';
 import { buildExpansionWorld } from './buildExpansionWorld';
 import { buildFuelStation, type FuelStationHandle } from './buildFuelStation';
+import { buildImperialWorld } from './buildImperialWorld';
 import { buildPowerPlantMesh } from './buildPowerPlant';
 import { buildProps } from './buildProps';
 import { buildVijMotors } from './buildVijMotors';
@@ -46,6 +47,10 @@ export interface BuiltWorld {
   detailHandles: BuildingDetailHandle[];
   stadium: StadiumRuntime;
   fuelStation: FuelStationHandle;
+  expansionGroup: THREE.Group;
+  vijMotorsGroup: THREE.Group;
+  highwayGroup: THREE.Group;
+  imperialGroup: THREE.Group;
 }
 
 export function populateWorldGroup(
@@ -127,17 +132,18 @@ export function populateWorldGroup(
   }
 
   const builtProps = buildProps(plan, mats, group, renderEngine);
-  buildExpansionWorld(plan, mats, group);
+  const expansionGroup = buildExpansionWorld(plan, mats, group);
   const stadium = buildCricketStadium(plan, mats, group);
   buildCityPerimeter(plan, mats, group);
-  buildVijMotors(mats, group);
+  const vijMotorsGroup = buildVijMotors(mats, group);
   const fuelStation = buildFuelStation(mats, group);
+  const { highwayGroup, imperialGroup } = buildImperialWorld(mats, group);
   renderEngine?.configureWorld(plan.buildings, cullEntries);
   return {
     doors, switches, cullEntries, furnitureHits, buildingRigs,
     fountainGroup: builtProps.fountainGroup, gazeboGroup: builtProps.gazeboGroup,
     hillMat, treeHandles: builtProps.treeHandles, bloomMesh: builtProps.bloomMesh,
     propsGroup: builtProps.group, flowerMeshes: builtProps.flowerMeshes, lampMeshes: builtProps.lampMeshes,
-    detailHandles, stadium, fuelStation,
+    detailHandles, stadium, fuelStation, expansionGroup, vijMotorsGroup, highwayGroup, imperialGroup,
   };
 }

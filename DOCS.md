@@ -1,10 +1,9 @@
-# Vij Town — Engine & System Documentation Index (`v0.6.0`)
+# Vij Town — Engine & System Documentation Index (`v0.10.0`)
 
-Central documentation hub for all **4 main engines** and **10 supporting systems** in **Vij Town**.
+Central documentation hub for **Vij Town**, its connected **Imperial City Foundation**, and all engines and supporting systems.
 
 ## Documentation & Changelog Rule
 
-- **No line cap on `.md` files:** Every Markdown documentation, index, guide, and changelog file is exempt from source-file line limits and may grow indefinitely.
 - **Additive version history:** Always prepend new version entries at the top of each affected document's **Version History & Changelog** section (never delete, merge, or rewrite old entries).
 - **Update together with `changelog.md`:** Whenever a release modifies an engine or system, update:
   1. `changelog.md` (project-wide release notes)
@@ -13,8 +12,9 @@ Central documentation hub for all **4 main engines** and **10 supporting systems
 
 ## Project-Wide Docs
 
-- [`changelog.md`](./changelog.md) — Cumulative project changelog (`0.1.0` → `0.6.0`)
-- [`AI-PLAY.md`](./AI-PLAY.md) — Automated headless testing guide (`window.game`)
+- [`changelog.md`](./changelog.md) — Cumulative project changelog (`0.1.0` → `0.10.0`)
+- [`AI-PLAY.md`](./AI-PLAY.md) — Automated headless testing guide (`window.game`, including `imperialCheck()`)
+- **Imperial City Foundation (`v0.10.0`):** `imperialConfig.ts` (bounds, connected-area checks, fixed layout, reserved plots), `buildImperialHighway.ts` (two-lane highway, guardrails, tree zone screen), `buildImperialWorld.ts` (stone walls, single south gate, avenue, cross street, central square), `mapImperialLayer.ts`, `imperialCheck.ts`.
 
 ## 4 Main Engines
 

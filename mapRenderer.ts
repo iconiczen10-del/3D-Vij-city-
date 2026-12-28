@@ -1,8 +1,10 @@
 // mapRenderer.ts — High-DPI cartographic base layer with locked border, districts, POIs, route line, and scale bar
 import { DISTRICT_ZONES, TRANSPORT_POI_MARKERS } from './cityPerimeter';
 import { STADIUM_BOUNDS, STADIUM_CENTER, STADIUM_OVAL, STADIUM_PARKING_BOUNDS } from './cricketConfig';
+import { VIJ_NORTH_GATE_WIDTH } from './imperialConfig';
 import { type MapCamera, type MapSelection, worldToScreen } from './mapCamera';
 import { CATEGORY_STYLES, MAP_COLORS, type MapLandmarkInfo } from './mapCatalog';
+import { drawImperialMapLayer } from './mapImperialLayer';
 import { drawMapOverlays } from './mapMarkers';
 import { drawMapRoute, type ActiveMapRoute } from './mapRoutePlanner';
 import type { NpcAgent } from './npcTypes';
@@ -50,10 +52,12 @@ export function drawFullTownMap(a: FullMapDrawArgs): void {
   ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = MAP_COLORS.land; ctx.fillRect(0, 0, width, height);
 
-  // District shading zones (Town, East, Stadium)
+  // District shading zones (Town, East, Stadium) + Highway & Imperial City
   for (const dz of DISTRICT_ZONES) {
+    if (dz.id === 'highway' || dz.id === 'imperial') continue;
     drawZoneRect(ctx, cam, width, height, dz.bounds, dz.tint, 'rgba(55,65,81,0.22)', true);
   }
+  drawImperialMapLayer(ctx, (x, z) => worldToScreen(cam, width, height, x, z), cam.zoom, false);
 
   drawZoneRect(ctx, cam, width, height, plan.park, MAP_COLORS.park, MAP_COLORS.parkBorder);
   drawZoneRect(ctx, cam, width, height, EAST_PARK_BOUNDS, MAP_COLORS.park, MAP_COLORS.parkBorder);
@@ -106,11 +110,14 @@ export function drawFullTownMap(a: FullMapDrawArgs): void {
     ctx.restore();
   }
 
-  // Locked city boundary border
-  const [bx1, by1] = worldToScreen(cam, width, height, plan.bounds.minX, plan.bounds.minZ);
-  const [bx2, by2] = worldToScreen(cam, width, height, plan.bounds.maxX, plan.bounds.maxZ);
+  // Vij boundary border with north gate opening at x=0
+  const vb = plan.bounds; const vg = VIJ_NORTH_GATE_WIDTH / 2;
+  const [vx1, vy1] = worldToScreen(cam, width, height, vb.minX, vb.minZ);
+  const [vx2, vy2] = worldToScreen(cam, width, height, vb.maxX, vb.maxZ);
+  const [glx] = worldToScreen(cam, width, height, -vg, vb.minZ);
+  const [grx] = worldToScreen(cam, width, height, vg, vb.minZ);
   ctx.save(); ctx.strokeStyle = '#374151'; ctx.lineWidth = 2.4; ctx.setLineDash([8, 5]);
-  ctx.strokeRect(bx1, by1, bx2 - bx1, by2 - by1); ctx.restore();
+  ctx.beginPath(); ctx.moveTo(glx, vy1); ctx.lineTo(vx1, vy1); ctx.lineTo(vx1, vy2); ctx.lineTo(vx2, vy2); ctx.lineTo(vx2, vy1); ctx.lineTo(grx, vy1); ctx.stroke(); ctx.restore();
 
   for (const b of plan.buildings) {
     const [x1, y1] = worldToScreen(cam, width, height, b.minX, b.minZ);
@@ -118,19 +125,14 @@ export function drawFullTownMap(a: FullMapDrawArgs): void {
     const sel = selection?.kind === 'building' && selection.id === b.id;
     ctx.fillStyle = b.collapsed ? MAP_COLORS.collapsedFill : CATEGORY_STYLES[b.category].footprint;
     ctx.fillRect(x1, y1, x2 - x1, y2 - y1);
-    ctx.strokeStyle = sel ? MAP_COLORS.selected : MAP_COLORS.bldgStroke;
-    ctx.lineWidth = sel ? 2.4 : 1; ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+    ctx.strokeStyle = sel ? MAP_COLORS.selected : MAP_COLORS.bldgStroke; ctx.lineWidth = sel ? 2.4 : 1; ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
   }
-
-  // Transport POIs (Fuel Station & Vij Motors)
   for (const poi of TRANSPORT_POI_MARKERS) {
     const [px, py] = worldToScreen(cam, width, height, poi.x, poi.z);
     ctx.fillStyle = poi.color; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.6;
     ctx.beginPath(); ctx.arc(px, py, 8.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#ffffff'; ctx.font = '700 9px system-ui, sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(poi.glyph, px, py + 0.5);
+    ctx.fillStyle = '#ffffff'; ctx.font = '700 9px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(poi.glyph, px, py + 0.5);
   }
-
   drawMapRoute(ctx, route, (x, z) => worldToScreen(cam, width, height, x, z), false);
 
   const indoorCounts = new Map<string, number>();

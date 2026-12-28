@@ -20,6 +20,7 @@ function isNearAnyDoor(plan: TownPlan, x: number, z: number, r: number): boolean
 
 function isClear(plan: TownPlan, x: number, z: number, pad: number): boolean {
   if (isOnRoadOrSidewalk(x, z, pad * 0.5)) return false;
+  if (z < -68 && Math.abs(x) < 12.5) return false;
   if (insideBox(x, z, plan.yard.minX, plan.yard.maxX, plan.yard.minZ, plan.yard.maxZ, pad)) return false;
   if (insideBox(x, z, MARKET_BOUNDS.minX, MARKET_BOUNDS.maxX, MARKET_BOUNDS.minZ, MARKET_BOUNDS.maxZ, pad)) return false;
   if (insideBox(x, z, PWD_YARD_BOUNDS.minX, PWD_YARD_BOUNDS.maxX, PWD_YARD_BOUNDS.minZ, PWD_YARD_BOUNDS.maxZ, pad)) return false;
@@ -158,6 +159,7 @@ export function populateTownExtras(plan: TownPlan, rng: Rng): void {
     const z = side === 2 ? plan.bounds.minZ - 9 - rng.range(0, 26)
       : side === 3 ? plan.bounds.maxZ + 9 + rng.range(0, 26)
         : rng.range(plan.bounds.minZ - 20, plan.bounds.maxZ + 20);
+    if (z < -80 && Math.abs(x) < 14.5) continue;
     plan.trees.push({ x, z, species: rng.chance(0.5) ? 'pine' : 'broadleaf', scale: rng.range(1.1, 1.75), rotY: rng.range(0, Math.PI * 2), tint: rng.pick(TREE_TINTS), radius: 0.5 });
   }
   // Flower beds in park, East Park & square

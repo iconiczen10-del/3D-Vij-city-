@@ -1,4 +1,5 @@
 // npcPanic.ts — Citizen panic reaction, building collapse eviction, physics knockback, and fleeing steering
+import { clampToConnectedWorld } from './imperialConfig';
 import { applyBlastImpulse } from './npcPhysics';
 import type { NpcAgent } from './npcTypes';
 import type { BuildingData, TownPlan } from './types';
@@ -15,7 +16,6 @@ export function applyNpcPanic(
   evictedBuildingId?: string,
 ): number {
   let affected = 0;
-  const bounds = plan.bounds;
   for (let i = 0; i < npcs.length; i++) {
     const npc = npcs[i];
     const evicted = evictedBuildingId !== undefined && npc.buildingId === evictedBuildingId;
@@ -36,8 +36,9 @@ export function applyNpcPanic(
     const dz = npc.z - z;
     const len = Math.max(0.1, Math.hypot(dx, dz));
     const fleeDist = 16 + (i % 5) * 3;
-    const tx = Math.max(bounds.minX + 6, Math.min(bounds.maxX - 6, npc.x + (dx / len) * fleeDist));
-    const tz = Math.max(bounds.minZ + 6, Math.min(bounds.maxZ - 6, npc.z + (dz / len) * fleeDist));
+    const flee = clampToConnectedWorld(npc.x + (dx / len) * fleeDist, npc.z + (dz / len) * fleeDist, 6);
+    const tx = flee.x;
+    const tz = flee.z;
 
     applyBlastImpulse(npc, x, z, Math.max(radius, 12), 2.5 + severity * 5.2);
     npc.activity = 'flee';

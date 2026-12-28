@@ -14,19 +14,19 @@ export function buildGround(plan: TownPlan, mats: MaterialLib, parent: THREE.Obj
     return m;
   };
 
-  // Large meadow ground extending into horizon fog (covers expanded south precinct)
-  const terrain = new THREE.Mesh(new THREE.PlaneGeometry(1100, 1100), mats.grass);
+  // Large meadow ground extending into horizon fog (covers Vij, Highway, Imperial, and Stadium)
+  const terrain = new THREE.Mesh(new THREE.PlaneGeometry(1300, 1400), mats.grass);
   terrain.rotation.x = -Math.PI / 2;
-  terrain.position.set(35, 0, 75);
+  terrain.position.set(35, 0, -35);
   add(terrain);
 
-  // Surrounding horizon hills pushed well outside playable bounds (clear of Cricket Stadium at z=120..215)
+  // Surrounding horizon hills pushed well outside Vij, Highway, Imperial, and Stadium
   const hillBase = new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
   const hillGeos: THREE.BufferGeometry[] = [];
   const hillSpots: Array<[number, number, number, number]> = [
     [-215, -165, 85, 16], [235, -170, 92, 18],
     [-235, 290, 82, 14], [255, 295, 88, 15],
-    [20, -225, 115, 17], [10, 365, 120, 16],
+    [20, -520, 115, 17], [10, 365, 120, 16],
     [-240, 60, 82, 13], [295, 50, 92, 15],
   ];
   for (const [hx, hz, hr, hh] of hillSpots) {

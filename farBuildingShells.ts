@@ -13,7 +13,7 @@ export interface FarShellEntry {
 export interface FarBuildingShells {
   readonly entries: FarShellEntry[];
   readonly activeShellCount: number;
-  update(camX: number, camZ: number, quality: QualityLevel, activeBuildingId: string | null, zone: 'town' | 'stadium'): boolean;
+  update(camX: number, camZ: number, quality: QualityLevel, activeBuildingId: string | null, zone: 'town' | 'stadium' | 'imperial'): boolean;
   setCollapsed(buildingId: string): void;
   dispose(): void;
 }

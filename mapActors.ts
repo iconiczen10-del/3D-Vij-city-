@@ -81,20 +81,28 @@ export function drawMapActors(
     }
   }
 
-  // Player blue location dot & heading cone (forward = -sin(yaw), -cos(yaw))
+  // Player heading cone + directional arrow (forward = -sin(yaw), -cos(yaw))
   const [px, py] = worldToScreen(cam, width, height, playerX, playerZ);
   const pAngle = Math.atan2(-Math.cos(playerYaw), -Math.sin(playerYaw));
   ctx.fillStyle = 'rgba(26,115,232,0.22)';
   ctx.beginPath();
   ctx.moveTo(px, py);
-  ctx.arc(px, py, 20, pAngle - 0.5, pAngle + 0.5);
+  ctx.arc(px, py, 22, pAngle - 0.5, pAngle + 0.5);
   ctx.closePath();
   ctx.fill();
+  ctx.save();
+  ctx.translate(px, py);
+  ctx.rotate(pAngle);
   ctx.fillStyle = MAP_COLORS.player;
   ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 2.2;
+  ctx.lineWidth = 1.9;
   ctx.beginPath();
-  ctx.arc(px, py, 5.5, 0, Math.PI * 2);
+  ctx.moveTo(9.5, 0);
+  ctx.lineTo(-6.2, -5.8);
+  ctx.lineTo(-3.2, 0);
+  ctx.lineTo(-6.2, 5.8);
+  ctx.closePath();
   ctx.fill();
   ctx.stroke();
+  ctx.restore();
 }

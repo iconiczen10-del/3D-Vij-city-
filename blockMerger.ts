@@ -21,7 +21,7 @@ export interface BlockMerger {
   setActiveBuilding(buildingId: string | null): void;
   setEnabled(enabled: boolean): void;
   setBuildingShellHidden(buildingId: string, hidden: boolean): void;
-  update(quality: QualityLevel, zone: 'town' | 'stadium'): void;
+  update(quality: QualityLevel, zone: 'town' | 'stadium' | 'imperial'): void;
   dispose(): void;
 }
 

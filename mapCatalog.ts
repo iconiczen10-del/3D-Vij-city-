@@ -64,6 +64,9 @@ export const DISTRICT_LABELS: MapDistrictLabel[] = [
   { id: 'd_epark', name: 'East Park', x: 134, z: -9, major: false },
   { id: 'd_cricket', name: 'Cricket Precinct', x: 0, z: 162, major: true },
   { id: 'd_south_enc', name: 'South Enclave', x: -32, z: 86.5, major: false },
+  { id: 'd_highway', name: 'Imperial Highway', x: 0, z: -174, major: true },
+  { id: 'd_imperial', name: 'Imperial City', x: 0, z: -342, major: true },
+  { id: 'd_imp_sq', name: 'Imperial Square', x: 0, z: -314, major: false },
 ];
 
 export function getRoadName(r: RoadSegment): string {

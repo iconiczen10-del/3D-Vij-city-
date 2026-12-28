@@ -1,6 +1,6 @@
-# AI-PLAY.md — Vij Town (v0.6.0)
+# AI-PLAY.md — Vij Town (v0.10.0)
 
-Guide for automated testers and AI agents exploring **Vij Town** in headless mode.
+Guide for automated testers and AI agents exploring **Vij Town** and the **Imperial City Foundation** in headless mode.
 
 ## Launch
 
@@ -15,11 +15,17 @@ Headless mode automatically bypasses the "Tap to play" fullscreen start screen s
 
 ## API (`window.game`)
 
+### `window.game.imperialCheck()`
+Audits the **Imperial City Foundation (`v0.10.0`)**:
+- Connectivity from `h:-68` north road and town spawn through Vij's north gate (`x=0, z=-84`), the Imperial Highway (`x:-12..12, z:-264..-84`), and Imperial's south gate (`x=0, z=-264`) to Imperial Square (`0, -314`).
+- Wall/gate enforcement (only the south gate opens into Imperial; all other exits, highway edges, and Vij north fence wings are blocked).
+- Connected-area boundary checks & clamping, corridor/plot/hill overlap checks, and `z=-174` zone-switch hysteresis.
+
 ### `window.game.observe()`
 Returns plain JSON describing the current state:
-- `version`: `"0.6.0"`
+- `version`: `"0.10.0"`
 - `seed`: active town seed
-- `citizens`: `50` persistent citizens
+- `citizens`: `75` persistent citizens
 - `time`: `{ seconds, formatted, phase, day, speed, paused }`
 - `player`: `{ x, y, z, floor, yaw, pitch }` (first-person SimGod, eye height `1.66 m` above `y`)
 - `insideBuilding`: `null` outdoors, or `{ buildingId, buildingName, roomName, roomId, floor, lightOn }`

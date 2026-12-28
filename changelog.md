@@ -1,12 +1,12 @@
 # Vij Town — Changelog
 
-> **Current Release:** `v0.9.0` (2026-12-26) · **Scope:** Vij Mega Update (City Lock & Minimap, Safe-Area Phone UI, High-Only Glass, 50/25 Workforce & Chain of Command, Vij Motors & Fuel Station, Transport Engine 1.0, NPC Brain 2.0, Cricket Fixes & Redesigned Board HQ)
+> **Current Release:** `v0.10.0` (2026-12-28) · **Scope:** Imperial City Foundation (Connected 3-area world bounds, Vij north gate & two-lane Imperial Highway, walled 100×100 m Imperial City with single south gate, fixed layout & reserved plots, hill relocation, `imperial` zone swap with hysteresis & tree screen, full/minimap updates & directional arrow, `window.game.imperialCheck()`)
 >
-> **Quick Jump:** [Version Index](#version-index) · [Documentation](#engine--system-documentation) · [Release Template](#future-release-format) · [Latest Release (`0.9.0`)](#090--2026-12-26)
+> **Quick Jump:** [Version Index](#version-index) · [Documentation](#engine--system-documentation) · [Release Template](#future-release-format) · [Latest Release (`0.10.0`)](#0100--2026-12-28)
 
 A complete, chronological record of changes to **Vij Town**, written for both **players** (what is new, improved, or fixed in the town) and **developers / testers** (affected engines, systems, and source modules).
 
-All historical entries below (`0.1.0` → `0.9.0`) are preserved permanently in reverse chronological order.
+All historical entries below (`0.1.0` → `0.10.0`) are preserved permanently in reverse chronological order.
 
 ---
 
@@ -14,6 +14,7 @@ All historical entries below (`0.1.0` → `0.9.0`) are preserved permanently in 
 
 | Version | Date | Primary Focus | Key Engines & Systems |
 | --- | --- | --- | --- |
+| [`0.10.0`](#0100--2026-12-28) | 2026-12-28 | Imperial City Foundation: connected 3-area boundaries, north gate & highway, stone-walled 100×100 m city, fixed roads & square, zone swap with tree screen, map updates & `imperialCheck()` | World Gen, Zones, Collision, Pathfinder, Maps |
 | [`0.9.0`](#090--2026-12-26) | 2026-12-26 | Vij Mega Update: locked border & route minimap, phone UI, High glass, 50/25 jobs, Vij Motors & fuel, Transport 1.0, NPC Brain 2.0, 4-over cricket & HQ dome/bat tower | Transport 1.0, NPC 2.0, Cricket, Render, UI |
 | [`0.8.1`](#081--2026-12-26) | 2026-12-26 | Cricket Engine 1.1: real match-day timetable, readiness gate, ticket queue, cricket poses/kits, real routes & audit checks | Cricket 1.1, NPC 1.0, Headless |
 | [`0.8.0`](#080--2026-12-26) | 2026-12-26 | Render Engine 3.0: profiler splits, Town/Stadium zones, block merging, painted-window shells, instanced crowd & benchmark | Render 3.0, LOD, UI, Headless |
@@ -105,6 +106,16 @@ Also add a matching row at the top of the **Version Index** table above linking 
 ---
 
 ## Release History
+
+### `0.10.0` — 2026-12-28
+
+**Imperial City Foundation:** Connected Vij Town north through a new gate and two-lane highway to the walled 100×100 m Imperial City foundation (roads, central square, and reserved empty plots; no buildings, bus, or new NPCs yet).
+
+- **Connected 3-area boundaries (`imperialConfig.ts`, `cityPerimeter.ts`, `collision.ts`, `pathfinder.ts`, `npcPanic.ts`, `townLayout.ts`):** Replaced the single-rectangle world cap with the union of Vij (`x:-104..186, z:-84..230`), Highway (`x:-12..12, z:-264..-84`), and Imperial (`x:-50..50, z:-364..-264`). Opened a 10 m gate in Vij's north fence at `x=0` and registered solid colliders for Imperial stone walls, south gate wings, highway guardrails, and Vij north fence wings.
+- **Highway, walls & fixed layout (`buildImperialHighway.ts`, `buildImperialWorld.ts`, `buildGround.ts`, `townExtras.ts`):** Added the two-lane highway connecting `h:-68` north to Imperial's sole south gate, moved the overlapping `[20, -225]` hill north to `[20, -520]` and extended the terrain plane, built seed-independent Imperial avenue, cross street, central square, and reserved corner-staked plots, and cleared stray trees from the north gate/highway corridor across all seeds.
+- **Zone switching (`zoneManager.ts`, `renderEngine.ts`, `renderStats.ts`, `renderStatsTypes.ts`, `blockMerger.ts`, `farBuildingShells.ts`, `buildWorld.ts`, `engine.ts`):** Added the `'imperial'` zone switching around `z=-174` with hysteresis (`-182` / `-166`), hiding the far city's meshes while keeping its simulation active and screening the swap with flanking highway tree groves.
+- **Maps & player arrow (`mapImperialLayer.ts`, `mapCamera.ts`, `mapCatalog.ts`, `mapActors.ts`, `minimap.ts`, `mapRenderer.ts`):** Framed both minimap and full map across all three connected areas, rendered the highway, Imperial walls, single south gate, roads, square, and reserved plots, and upgraded the player marker to a crisp directional arrow inside the heading cone.
+- **Verification & docs (`imperialCheck.ts`, `headlessApi.ts`, `version.ts`, `package.json`, `metadata.json`, `index.html`, `DOCS.md`, `AI-PLAY.md`):** Added `window.game.imperialCheck()` validating connectivity, gate/wall enforcement, boundary clamping, overlaps, and zone hysteresis.
 
 ### `0.9.0` — 2026-12-26
 - **City Lock & Minimap**: Locked Vij city perimeter with visible fences, border trees, and closed road ends clamping player, citizens, and vehicles. Upgraded minimap and interactive map with city border, districts (Town, East, Stadium), Vij Motors and Fuel Station POIs, 8 bus stops, vehicles, facing cone, zoom, pan, and tap-to-route navigation.

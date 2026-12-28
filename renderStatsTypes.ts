@@ -34,7 +34,7 @@ export interface RenderStatsSnapshot {
   cullCpuMs: number;
   fpsCap: 30 | 60;
   shadowsEnabled: boolean;
-  zone: 'town' | 'stadium';
+  zone: 'town' | 'stadium' | 'imperial';
   clutterTier: 0 | 1 | 2 | 3 | 4;
   gridCellsTotal: number;
   gridCellsQueried: number;

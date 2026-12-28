@@ -11,6 +11,7 @@ import { findBuildingByQuery, runTownCheck } from './headlessChecks';
 import { createHeadlessCricket } from './headlessCricket';
 import { runVijMegaCheck } from './vijCheck';
 import { runExpansionCheck } from './headlessExpansion';
+import { runImperialCheck } from './imperialCheck';
 import { buildNavGrid, findPath } from './pathfinder';
 import { getNearestDoor } from './playerController';
 import type { QualityLevel } from './types';
@@ -28,6 +29,7 @@ declare global {
       supply(): Record<string, unknown>;
       vmc(): Record<string, unknown>;
       expansionCheck(): Record<string, unknown>;
+      imperialCheck(): Record<string, unknown>;
       stadium(): Record<string, unknown>;
       cricketWorldCheck(): Record<string, unknown>;
       cricket(): Record<string, unknown>;
@@ -214,6 +216,7 @@ export function attachHeadlessApi(engine: TownEngine): () => void {
     supply: () => engine.npcSim.supply.snapshot(engine.timeSeconds) as unknown as Record<string, unknown>,
     vmc: () => engine.npcSim.vmc.snapshot() as unknown as Record<string, unknown>,
     expansionCheck: () => { ensureNav(); return runExpansionCheck(engine, nav); },
+    imperialCheck: () => { ensureNav(); return runImperialCheck(engine.plan, nav) as unknown as Record<string, unknown>; },
     ...ckt,
     setSpeed: (s: number) => {
       engine.setSpeed(s);

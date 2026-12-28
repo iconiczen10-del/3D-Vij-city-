@@ -29,52 +29,26 @@ export class RenderEngine {
   private totalBuildingInteriors = 0;
 
   public setQuality(q: QualityLevel): void {
-    this.quality = q;
-    this.lod.setQuality(q);
-    this.clutter.setQuality(q);
+    this.quality = q; this.lod.setQuality(q); this.clutter.setQuality(q);
     if (q !== 'high') this.glassBuildings.clear();
     this.frustum.markDirty();
   }
-
-  public setConfig(fpsCap: 30 | 60, shadowsEnabled: boolean): void {
-    this.stats.setConfig(fpsCap, shadowsEnabled);
-  }
-
-  public invalidateOccluder(id: string): void {
-    if (this.occlusion.setOccluderActive(id, false)) this.frustum.markDirty();
-  }
-
-  public isSphereVisible(x: number, y: number, z: number, radius: number): boolean {
-    return this.lod.isSphereVisible(x, y, z, radius);
-  }
-
+  public setConfig(fpsCap: 30 | 60, shadowsEnabled: boolean): void { this.stats.setConfig(fpsCap, shadowsEnabled); }
+  public invalidateOccluder(id: string): void { if (this.occlusion.setOccluderActive(id, false)) this.frustum.markDirty(); }
+  public isSphereVisible(x: number, y: number, z: number, radius: number): boolean { return this.lod.isSphereVisible(x, y, z, radius); }
   public reportActors(vehVis: number, vehCull: number, npcVis: number, npcCull: number): void {
-    this.stats.setActorCounts(
-      vehVis, vehCull, npcVis, npcCull,
-      this.lod.lod0Count, this.lod.lod1Count, this.lod.lod2Count,
-    );
+    this.stats.setActorCounts(vehVis, vehCull, npcVis, npcCull, this.lod.lod0Count, this.lod.lod1Count, this.lod.lod2Count);
   }
-
   public configureWorld(buildings: BuildingData[], interiorEntries: BuildingCullEntry[]): void {
     this.occlusion.registerBuildingOccluders(buildings);
-    this.interiorEntries = interiorEntries;
-    this.totalBuildingInteriors = interiorEntries.length;
+    this.interiorEntries = interiorEntries; this.totalBuildingInteriors = interiorEntries.length;
     this.stats.setInstancingCounts(this.instancing.meshCount, this.instancing.totalInstances);
   }
-
   public resetScene(): void {
-    this.frustum.clear();
-    this.occlusion.clear();
-    this.instancing.clear();
-    this.lod.reset();
-    this.interiorEntries = [];
-    this.totalBuildingInteriors = 0;
-    this.stats.reset();
+    this.frustum.clear(); this.occlusion.clear(); this.instancing.clear(); this.lod.reset();
+    this.interiorEntries = []; this.totalBuildingInteriors = 0; this.stats.reset();
   }
-
-  public beginFrame(camera: THREE.PerspectiveCamera): void {
-    this.lod.beginFrame(camera);
-  }
+  public beginFrame(camera: THREE.PerspectiveCamera): void { this.lod.beginFrame(camera); }
 
   public update(
     camera: THREE.PerspectiveCamera,
@@ -82,24 +56,20 @@ export class RenderEngine {
     px: number,
     pz: number,
     yaw: number,
-    zone: 'town' | 'stadium' = 'town',
+    zone: 'town' | 'stadium' | 'imperial' = 'town',
     shellHidden?: Set<string>,
   ): number {
     const t0 = this.stats.nowMs();
     const activeId = activeBuilding?.id ?? '';
     const entries = this.frustum.entries;
-    let frustumCulled = 0;
-    let occlusionCulled = 0;
-    let changed = true;
+    let frustumCulled = 0; let occlusionCulled = 0; let changed = true;
 
     if (this.enableFrustum) {
       const fr = this.frustum.update(camera, activeId);
-      changed = fr.changed;
-      frustumCulled = fr.culledCount;
+      changed = fr.changed; frustumCulled = fr.culledCount;
     } else {
       for (let i = 0; i < entries.length; i++) entries[i].inFrustum = true;
     }
-
     if (this.enableOcclusion) {
       occlusionCulled = this.occlusion.update(
         entries, camera.position.x, camera.position.y, camera.position.z,
@@ -107,8 +77,7 @@ export class RenderEngine {
       );
     } else {
       for (let i = 0; i < entries.length; i++) {
-        entries[i].occluded = false;
-        entries[i].occludedFrames = 0;
+        entries[i].occluded = false; entries[i].occludedFrames = 0;
       }
     }
 
@@ -116,9 +85,10 @@ export class RenderEngine {
     for (let i = 0; i < entries.length; i++) {
       const e = entries[i];
       if (e.object.userData.collapsed) { e.object.visible = false; continue; }
-      const keepAcrossZones = e.id === 'cricket_hq';
+      const keepAcrossZones = e.id === 'cricket_hq' && zone !== 'imperial';
+      if (zone === 'imperial' && e.kind === 'building') { e.object.visible = false; continue; }
       if (zone === 'stadium' && e.kind === 'building' && !keepAcrossZones) { e.object.visible = false; continue; }
-      if (zone === 'stadium' && (e.id === 'square_fountain' || e.id === 'park_gazebo')) { e.object.visible = false; continue; }
+      if (zone !== 'town' && (e.id === 'square_fountain' || e.id === 'park_gazebo')) { e.object.visible = false; continue; }
       if (shellHidden && shellHidden.has(e.id) && !keepAcrossZones) { e.object.visible = false; continue; }
       const show = keepAcrossZones ? e.inFrustum : (e.inFrustum && !e.occluded);
       e.object.visible = show;
@@ -145,11 +115,6 @@ export class RenderEngine {
     return visibleInteriors;
   }
 
-  public recordRender(dtSec: number, renderer: THREE.WebGLRenderer): void {
-    this.stats.recordFrame(dtSec, renderer);
-  }
-
-  public getStats(): RenderStatsSnapshot {
-    return this.stats.cloneSnapshot();
-  }
+  public recordRender(dtSec: number, renderer: THREE.WebGLRenderer): void { this.stats.recordFrame(dtSec, renderer); }
+  public getStats(): RenderStatsSnapshot { return this.stats.cloneSnapshot(); }
 }

@@ -91,7 +91,7 @@ export class RenderStats {
     s.lod0Count = lod0; s.lod1Count = lod1; s.lod2Count = lod2;
   }
 
-  public setEngineExtras(zone: 'town' | 'stadium', clutterTier: 0 | 1 | 2 | 3 | 4, instancedSeated: number, mergedBlocks: number, farShells: number): void {
+  public setEngineExtras(zone: 'town' | 'stadium' | 'imperial', clutterTier: 0 | 1 | 2 | 3 | 4, instancedSeated: number, mergedBlocks: number, farShells: number): void {
     const s = this.snapshot;
     s.zone = zone; s.clutterTier = clutterTier; s.instancedSeated = instancedSeated;
     s.mergedBlocks = mergedBlocks; s.farShells = farShells;

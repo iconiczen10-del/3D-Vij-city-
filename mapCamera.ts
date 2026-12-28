@@ -1,4 +1,5 @@
 // mapCamera.ts — Interactive 2D map viewport transform, pan/zoom clamping, and prioritized click hit-testing
+import { CONNECTED_WORLD_BOUNDS } from './imperialConfig';
 import type { MapLandmarkInfo } from './mapCatalog';
 import type { NpcAgent } from './npcTypes';
 import type { VehicleMapSnapshot } from './trafficSystem';
@@ -17,15 +18,15 @@ export type MapSelection =
   | { kind: 'vehicle'; id: string }
   | null;
 
-export function minZoomForTown(plan: TownPlan, width: number, height: number): number {
-  const b = plan.bounds;
+export function minZoomForTown(_plan: TownPlan, width: number, height: number): number {
+  const b = CONNECTED_WORLD_BOUNDS;
   const spanX = Math.max(1, b.maxX - b.minX);
   const spanZ = Math.max(1, b.maxZ - b.minZ);
-  return Math.max(1.2, Math.min((width - 48) / spanX, (height - 64) / spanZ));
+  return Math.max(0.85, Math.min((width - 48) / spanX, (height - 64) / spanZ));
 }
 
 export function fitTownCamera(plan: TownPlan, width: number, height: number): MapCamera {
-  const b = plan.bounds;
+  const b = CONNECTED_WORLD_BOUNDS;
   return {
     centerX: (b.minX + b.maxX) / 2,
     centerZ: (b.minZ + b.maxZ) / 2,
@@ -34,12 +35,13 @@ export function fitTownCamera(plan: TownPlan, width: number, height: number): Ma
 }
 
 export function clampMapCamera(cam: MapCamera, plan: TownPlan, width: number, height: number): MapCamera {
+  const b = CONNECTED_WORLD_BOUNDS;
   const minZ = minZoomForTown(plan, width, height) * 0.9;
   const zoom = Math.max(minZ, Math.min(18, cam.zoom));
   const pad = 28;
   return {
-    centerX: Math.max(plan.bounds.minX - pad, Math.min(plan.bounds.maxX + pad, cam.centerX)),
-    centerZ: Math.max(plan.bounds.minZ - pad, Math.min(plan.bounds.maxZ + pad, cam.centerZ)),
+    centerX: Math.max(b.minX - pad, Math.min(b.maxX + pad, cam.centerX)),
+    centerZ: Math.max(b.minZ - pad, Math.min(b.maxZ + pad, cam.centerZ)),
     zoom,
   };
 }

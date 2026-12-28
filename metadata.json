@@ -1,6 +1,6 @@
 {
   "name": "Vij Town",
-  "description": "Walkable 3D small town simulator (v0.7.1) featuring Cricket Engine 1.1: unobstructed 100-seat Vij Cricket Stadium with real stand/wall/prop collision physics, walkable stepped risers, non-overlapping furnished pavilion dressing rooms & ticket/food booths, enterable 2-floor Vij Cricket Board HQ & Data Centre, 75 citizens, 43 buildings, interactive Town Map & minimap, Render Engine v2.0, VMC, Food Pack supply chain, Breakable Engine v1.0, calendar & weather, traffic, audio, and mobile controls.",
+  "description": "Walkable 3D small town simulator (v0.10.0) featuring Vij Town, the connected Imperial Highway, and walled Imperial City Foundation alongside Cricket Engine 1.1, Transport Engine 1.0, Render Engine 3.0, 75 citizens, 43 buildings, interactive Town Map & minimap, VMC, Food Pack supply chain, Breakable Engine v1.0, calendar & weather, audio, and mobile controls.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

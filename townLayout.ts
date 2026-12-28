@@ -6,6 +6,7 @@ import {
   HOME_ACCENTS, HOME_DOORS, HOME_ROOFS, HOME_TRIMS, HOME_WALL_BRICK, HOME_WALL_PLASTER,
   PARK_BOUNDS, SQUARE_BOUNDS, SPAWN_POINT, TOWN_ROADS, WORLD_BOUNDS, YARD_BOUNDS,
 } from './townConfig';
+import { getImperialBoundaryColliders } from './imperialConfig';
 import { generateBuildingInterior } from './interiorBuilder';
 import { EXPANSION_HOMES, EXPANSION_SHOPS, MUNICIPAL_SPECS } from './townExpansionConfig';
 import { populateTownExtras } from './townExtras';
@@ -100,5 +101,6 @@ export function generateTown(seed: number): TownPlan {
     collidersBox, collidersCircle: [],
   };
   populateTownExtras(plan, rng);
+  plan.collidersBox.push(...getImperialBoundaryColliders());
   return plan;
 }

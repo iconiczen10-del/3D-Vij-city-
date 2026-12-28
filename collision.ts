@@ -1,12 +1,12 @@
 // collision.ts — Circle-vs-AABB/circle collision solver with doorway-aware interior walls and bounds
 import { resolveBuildingInteriorCollision } from './floorHeight';
+import { clampToConnectedWorld, isInsideConnectedWorld } from './imperialConfig';
 import type { TownPlan } from './types';
 
 export const PLAYER_RADIUS = 0.4;
 
 export function isPointBlocked(plan: TownPlan, x: number, z: number, radius = PLAYER_RADIUS): boolean {
-  const b = plan.bounds;
-  if (x < b.minX + radius || x > b.maxX - radius || z < b.minZ + radius || z > b.maxZ - radius) return true;
+  if (!isInsideConnectedWorld(x, z, radius)) return true;
   for (const box of plan.collidersBox) {
     const cx = Math.max(box.minX, Math.min(x, box.maxX));
     const cz = Math.max(box.minZ, Math.min(z, box.maxZ));
@@ -33,7 +33,6 @@ export function resolveCollision(
   let px = x;
   let pz = z;
   let collided = false;
-  const b = plan.bounds;
 
   for (let pass = 0; pass < 3; pass++) {
     // Non-building outdoor props (fences, tanks, turbine shed, fountain)
@@ -86,11 +85,7 @@ export function resolveCollision(
     }
   }
 
-  const minX = b.minX + radius; const maxX = b.maxX - radius;
-  const minZ = b.minZ + radius; const maxZ = b.maxZ - radius;
-  if (px < minX) { px = minX; collided = true; }
-  if (px > maxX) { px = maxX; collided = true; }
-  if (pz < minZ) { pz = minZ; collided = true; }
-  if (pz > maxZ) { pz = maxZ; collided = true; }
+  const cl = clampToConnectedWorld(px, pz, radius);
+  if (cl.clamped) { px = cl.x; pz = cl.z; collided = true; }
   return { x: px, z: pz, collided };
 }
