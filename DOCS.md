@@ -1,4 +1,4 @@
-# Vij Town — Engine & System Documentation Index (`v0.10.0`)
+# Vij Town — Engine & System Documentation Index (`v0.11.0`)
 
 Central documentation hub for **Vij Town**, its connected **Imperial City Foundation**, and all engines and supporting systems.
 
@@ -12,9 +12,9 @@ Central documentation hub for **Vij Town**, its connected **Imperial City Founda
 
 ## Project-Wide Docs
 
-- [`changelog.md`](./changelog.md) — Cumulative project changelog (`0.1.0` → `0.10.0`)
+- [`changelog.md`](./changelog.md) — Cumulative project changelog (`0.1.0` → `0.11.0`)
 - [`AI-PLAY.md`](./AI-PLAY.md) — Automated headless testing guide (`window.game`, including `imperialCheck()`)
-- **Imperial City Foundation (`v0.10.0`):** `imperialConfig.ts` (bounds, connected-area checks, fixed layout, reserved plots), `buildImperialHighway.ts` (two-lane highway, guardrails, tree zone screen), `buildImperialWorld.ts` (stone walls, single south gate, avenue, cross street, central square), `mapImperialLayer.ts`, `imperialCheck.ts`.
+- **Scenic Imperial Highway (`v0.11.0`):** `imperialConfig.ts` (bounds, S-bend curve helpers `highwayCenterX`/`highwaySlopeDXDZ`/`highwayYaw`, pond config), `buildImperialHighway.ts` (48-segment curved road, shoulders, markings, guardrails), `highwayFarms.ts` (fields, crops, fences, hay bales, roadside stall), `highwayPond.ts` (pond, reeds, lily pads, timber bridge), `highwayScenery.ts` (distant hills, mixed seasonal groves, switch screen, gate avenue, swaying grass, wildflowers), `highwayProps.ts` (welcome/distance signs, streetlights), `highwayLife.ts` (circling birds), `highwayAudio.ts` (wind/birds/pond ambience), `buildImperialWorld.ts`, `mapImperialLayer.ts`, `minimap.ts` (95 m zoom + edge city arrow), `imperialCheck.ts`.
 
 ## 4 Main Engines
 

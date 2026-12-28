@@ -56,10 +56,10 @@ const SKY_FRAG = `
     float h = clamp(vDir.y, 0.0, 1.0);
     vec3 col = mix(uHorizonColor, uTopColor, pow(h, 0.58));
 
-    float sunVis = (1.0 - uNight * 0.9) * (1.0 - uCloud * 0.72);
+    float sunVis = max(1.0 - uNight * 0.9, 0.55 * (1.0 - smoothstep(0.18, 0.55, h))) * (1.0 - uCloud * 0.72);
     float sunAmt = max(dot(vDir, normalize(uSunDir)), 0.0);
-    col += vec3(1.0, 0.78, 0.48) * pow(sunAmt, 14.0) * sunVis * 0.52;
-    col += vec3(1.0, 0.96, 0.86) * smoothstep(0.9982, 0.9994, sunAmt) * (1.0 - uNight) * (1.0 - uCloud * 0.88) * 1.4;
+    col += vec3(1.0, 0.78, 0.48) * pow(sunAmt, 10.0) * sunVis * 0.58;
+    col += vec3(1.0, 0.94, 0.80) * smoothstep(0.9980, 0.9994, sunAmt) * (1.0 - uNight * 0.65) * (1.0 - uCloud * 0.88) * 1.4;
 
     // Moon disc brightness scales with moon phase illumination
     float moonVis = uNight * (1.0 - uCloud * 0.75) * (0.25 + uMoonIllum * 0.9);
@@ -132,12 +132,13 @@ export function createSkySystem(scene: THREE.Scene, _allowShadows: boolean): Sky
   const cDayTop = new THREE.Color('#3f7fc4'); const cDayHor = new THREE.Color('#cfe1ef');
   const cOverTop = new THREE.Color('#5a6775'); const cOverHor = new THREE.Color('#97a2ad');
   const cHazeHor = new THREE.Color('#e2d2b8'); const cWinterFogHor = new THREE.Color('#b8c3ce');
-  const cDawnTop = new THREE.Color('#475c8a'); const cDawnHor = new THREE.Color('#e8a67c');
+  const cDawnTop = new THREE.Color('#5a73a6'); const cDawnHor = new THREE.Color('#f3b889');
+  const cDawnGold = new THREE.Color('#e8a178');
   const cNightTop = new THREE.Color('#0c1424'); const cNightHor = new THREE.Color('#19253b');
-  const cSunDay = new THREE.Color('#fff2db'); const cSunLow = new THREE.Color('#ffb46f');
+  const cSunDay = new THREE.Color('#fff2db'); const cSunLow = new THREE.Color('#ffc07a');
   const cHemiDay = new THREE.Color('#a8ccf0'); const cHemiOver = new THREE.Color('#8e9aa6');
-  const cHemiNight = new THREE.Color('#23324d');
-  const cGroundDay = new THREE.Color('#6c6853'); const cGroundNight = new THREE.Color('#1c2029');
+  const cHemiDawn = new THREE.Color('#e5c3a8'); const cHemiNight = new THREE.Color('#23324d');
+  const cGroundDay = new THREE.Color('#6c6853'); const cGroundDawn = new THREE.Color('#5d564a'); const cGroundNight = new THREE.Color('#1c2029');
   const _topTmp = new THREE.Color(); const _horTmp = new THREE.Color(); const _hemiTmp = new THREE.Color();
 
   let lastShadowTime = -1;
@@ -178,8 +179,15 @@ export function createSkySystem(scene: THREE.Scene, _allowShadows: boolean): Sky
       uniforms.uMoonIllum.value = moon.illumination;
       uniforms.uFlash.value = weather.lightningFlash;
 
-      const day = THREE.MathUtils.smoothstep(sy, -0.14, 0.25);
-      const twilight = Math.max(0, 1 - Math.abs(sy) / 0.28) * THREE.MathUtils.smoothstep(sy, -0.22, 0.06);
+      // Clock-based soft peach-gold dawn envelope (05:30–07:00) so winter sunrise shifts never turn dawn black
+      const dawnIn = THREE.MathUtils.smoothstep(hour, 5.0, 5.5);
+      const dawnOut = 1 - THREE.MathUtils.smoothstep(hour, 7.0, 7.85);
+      const dawnClock = dawnIn * dawnOut;
+      const day = Math.max(THREE.MathUtils.smoothstep(sy, -0.14, 0.25), dawnClock * 0.62);
+      const twilight = Math.max(
+        Math.max(0, 1 - Math.abs(sy) / 0.28) * THREE.MathUtils.smoothstep(sy, -0.22, 0.06),
+        dawnClock * 0.92,
+      );
       const night = 1 - day;
       uniforms.uNight.value = night;
       sys.nightFactor = night;
@@ -193,8 +201,11 @@ export function createSkySystem(scene: THREE.Scene, _allowShadows: boolean): Sky
         _horTmp.lerp(cWinterFogHor, Math.min(0.7, weather.fogDensity));
       }
 
-      uniforms.uTopColor.value.copy(cNightTop).lerp(_topTmp, day).lerp(cDawnTop, twilight * 0.6 * (1 - overcast * 0.6));
-      uniforms.uHorizonColor.value.copy(cNightHor).lerp(_horTmp, day).lerp(cDawnHor, twilight * 0.85 * (1 - overcast * 0.65));
+      uniforms.uTopColor.value.copy(cNightTop).lerp(_topTmp, day).lerp(cDawnTop, twilight * 0.72 * (1 - overcast * 0.55));
+      uniforms.uHorizonColor.value.copy(cNightHor).lerp(_horTmp, day).lerp(cDawnHor, twilight * 0.88 * (1 - overcast * 0.58));
+      if (dawnClock > 0.01) {
+        uniforms.uHorizonColor.value.lerp(cDawnGold, dawnClock * 0.28 * (1 - overcast * 0.5));
+      }
       if (weather.lightningFlash > 0.01) {
         uniforms.uHorizonColor.value.lerp(cDayHor, weather.lightningFlash * 0.55);
       }
@@ -206,20 +217,23 @@ export function createSkySystem(scene: THREE.Scene, _allowShadows: boolean): Sky
       const snapX = Math.round(focusX / 4) * 4;
       const snapZ = Math.round(focusZ / 4) * 4;
       const sunDim = 1 - Math.min(0.72, weather.cloudCover * 0.45 + weather.rainIntensity * 0.45);
+      const liftY = Math.max(uniforms.uSunDir.value.y, dawnClock * 0.16);
       sunLight.target.position.set(snapX, 0, snapZ);
       sunLight.position.set(
-        snapX + uniforms.uSunDir.value.x * 130,
-        uniforms.uSunDir.value.y * 130,
-        snapZ + uniforms.uSunDir.value.z * 130,
+        snapX + Math.max(0.45, Math.abs(uniforms.uSunDir.value.x)) * (sx >= 0 ? 1 : -1) * 120,
+        liftY * 130,
+        snapZ + uniforms.uSunDir.value.z * 120,
       );
-      sunLight.intensity = Math.max(0, sy > -0.08 ? day * 2.55 * sunDim : 0) + weather.lightningFlash * 2.8;
-      sunLight.color.copy(cSunLow).lerp(cSunDay, THREE.MathUtils.smoothstep(sy, 0.02, 0.35));
+      const baseSun = sy > -0.08 ? day * 2.55 * sunDim : 0;
+      const dawnSun = dawnClock * 1.18 * sunDim;
+      sunLight.intensity = Math.max(baseSun, dawnSun) + weather.lightningFlash * 2.8;
+      sunLight.color.copy(cSunLow).lerp(cSunDay, THREE.MathUtils.smoothstep(sy, 0.02, 0.35) * (1 - dawnClock * 0.55));
       rimLight.position.set(
         -uniforms.uSunDir.value.x * 90,
-        Math.max(24, uniforms.uSunDir.value.y * 55 + 22),
+        Math.max(24, liftY * 55 + 22),
         -uniforms.uSunDir.value.z * 90,
       );
-      rimLight.intensity = day * (0.36 + overcast * 0.12) + twilight * 0.22 + night * 0.12;
+      rimLight.intensity = day * (0.38 + overcast * 0.12) + twilight * 0.3 + night * 0.12;
 
       // Moon phase directly scales night brightness! (0.28 New Moon .. 1.05 Full Moon)
       const moonBright = 0.25 + moon.illumination * 0.8;
@@ -227,15 +241,16 @@ export function createSkySystem(scene: THREE.Scene, _allowShadows: boolean): Sky
       moonLight.position.copy(uniforms.uMoonDir.value).multiplyScalar(120);
       moonLight.intensity = night * 0.85 * moonBright * moonCloudDim;
 
-      _hemiTmp.copy(cHemiDay).lerp(cHemiOver, overcast * 0.7);
+      _hemiTmp.copy(cHemiDay).lerp(cHemiOver, overcast * 0.7).lerp(cHemiDawn, dawnClock * 0.58 * (1 - overcast * 0.5));
       hemiLight.color.copy(cHemiNight).lerp(_hemiTmp, day);
-      hemiLight.groundColor.copy(cGroundNight).lerp(cGroundDay, day);
+      hemiLight.groundColor.copy(cGroundNight).lerp(cGroundDay, day).lerp(cGroundDawn, dawnClock * 0.65);
       const nightAmb = 0.24 + moon.illumination * 0.26;
-      hemiLight.intensity = (nightAmb + day * (0.68 - overcast * 0.14)) + weather.lightningFlash * 0.65;
+      hemiLight.intensity = Math.max(nightAmb + day * (0.68 - overcast * 0.14), 0.72 * dawnClock) + weather.lightningFlash * 0.65;
 
-      // Dynamic phase label aligned with seasonal sunrise/sunset
+      // Dynamic phase label aligned with 05:30–07:00 dawn & seasonal sunset
       sys.phase =
-        hour < solar.sunriseHour - 0.5 || hour >= solar.sunsetHour + 1.1 ? 'Night'
+        hour >= 5.5 && hour < 7.0 ? 'Dawn'
+          : hour < Math.min(5.5, solar.sunriseHour - 0.5) || hour >= solar.sunsetHour + 1.1 ? 'Night'
           : hour < solar.sunriseHour + 1.2 ? 'Dawn'
           : hour < 12 ? 'Morning'
           : hour < Math.max(13, solar.sunsetHour - 0.8) ? 'Afternoon'

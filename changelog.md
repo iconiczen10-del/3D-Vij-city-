@@ -1,12 +1,12 @@
 # Vij Town — Changelog
 
-> **Current Release:** `v0.10.0` (2026-12-28) · **Scope:** Imperial City Foundation (Connected 3-area world bounds, Vij north gate & two-lane Imperial Highway, walled 100×100 m Imperial City with single south gate, fixed layout & reserved plots, hill relocation, `imperial` zone swap with hysteresis & tree screen, full/minimap updates & directional arrow, `window.game.imperialCheck()`)
+> **Current Release:** `v0.11.0` (2026-12-28) · **Scope:** Scenic Imperial Highway (Bus-friendly 3 m S-bend two-lane road, shoulders, lane markings, welcome/distance signs, night streetlights; ordered farms, split-rail fences, hay bales, roadside stall, pond with arched timber bridge, wildflower meadows, seasonal mixed tree groves, gate avenue, distant hills, circling birds, swaying grass, and nature audio; tight 95 m zoomed minimap with edge arrow; soft peach-gold dawn 05:30–07:00; `hiddenHq` check fix)
 >
-> **Quick Jump:** [Version Index](#version-index) · [Documentation](#engine--system-documentation) · [Release Template](#future-release-format) · [Latest Release (`0.10.0`)](#0100--2026-12-28)
+> **Quick Jump:** [Version Index](#version-index) · [Documentation](#engine--system-documentation) · [Release Template](#future-release-format) · [Latest Release (`0.11.0`)](#0110--2026-12-28)
 
 A complete, chronological record of changes to **Vij Town**, written for both **players** (what is new, improved, or fixed in the town) and **developers / testers** (affected engines, systems, and source modules).
 
-All historical entries below (`0.1.0` → `0.10.0`) are preserved permanently in reverse chronological order.
+All historical entries below (`0.1.0` → `0.11.0`) are preserved permanently in reverse chronological order.
 
 ---
 
@@ -14,6 +14,7 @@ All historical entries below (`0.1.0` → `0.10.0`) are preserved permanently in
 
 | Version | Date | Primary Focus | Key Engines & Systems |
 | --- | --- | --- | --- |
+| [`0.11.0`](#0110--2026-12-28) | 2026-12-28 | Scenic Imperial Highway: bus-friendly 3 m S-bend, farms/stall/pond/bridge/meadows/groves/hills, birds & nature audio, 95 m minimap with edge arrow, soft dawn sunrise & `hiddenHq` fix | Highway, Sky, Maps, Audio, Checks |
 | [`0.10.0`](#0100--2026-12-28) | 2026-12-28 | Imperial City Foundation: connected 3-area boundaries, north gate & highway, stone-walled 100×100 m city, fixed roads & square, zone swap with tree screen, map updates & `imperialCheck()` | World Gen, Zones, Collision, Pathfinder, Maps |
 | [`0.9.0`](#090--2026-12-26) | 2026-12-26 | Vij Mega Update: locked border & route minimap, phone UI, High glass, 50/25 jobs, Vij Motors & fuel, Transport 1.0, NPC Brain 2.0, 4-over cricket & HQ dome/bat tower | Transport 1.0, NPC 2.0, Cricket, Render, UI |
 | [`0.8.1`](#081--2026-12-26) | 2026-12-26 | Cricket Engine 1.1: real match-day timetable, readiness gate, ticket queue, cricket poses/kits, real routes & audit checks | Cricket 1.1, NPC 1.0, Headless |
@@ -106,6 +107,26 @@ Also add a matching row at the top of the **Version Index** table above linking 
 ---
 
 ## Release History
+
+### `0.11.0` — 2026-12-28
+
+**Scenic Imperial Highway:** Transformed the 180 m corridor between Vij Town and Imperial City into a bus-friendly scenic S-bend countryside route while fixing minimap zoom, dawn lighting, and the `hiddenHq` diagnostic check (no bus, new buildings, or new NPCs yet).
+
+#### Added
+- **Shared S-bend road, signs & streetlights (`imperialConfig.ts`, `buildImperialHighway.ts`, `highwayProps.ts`):** Added a smooth bus-friendly S-bend (`±3.0 m` peak swing, 0 offset and 0 slope at both gates, turning radius > 110 m) shared by road geometry, markings, props, maps, and checks. Built 48-segment asphalt and shoulder ribbons, dashed amber centerline, white edge lines, welcome signs ("IMPERIAL CITY →", "WELCOME TO VIJ", "VIJ TOWN →", "WELCOME: IMPERIAL"), curve-aligned distance markers, and alternating night-emissive streetlights with glow pools (no extra dynamic PointLights).
+- **Ordered countryside scenery (`highwayFarms.ts`, `highwayPond.ts`, `highwayScenery.ts`):** Populated Vij → Imperial with plowed farm fields, swaying instanced crops, hay bales, split-rail fences, and a covered roadside produce stall; a weather-reactive roadside pond with rim stones, swaying reeds, lily pads, and a small arched timber footbridge; wildflower meadows and swaying grass; mixed seasonal broadleaf/pine tree groves (with bare winter branches) screening the `z=-174` city swap from both directions; a symmetrical tree-lined approach framing Imperial's south gate; and gentle low distant rolling hills clear of the highway and Imperial walls.
+- **Birds & nature audio (`highwayLife.ts`, `highwayAudio.ts`, `engine.ts`):** Added instanced circling birds along the corridor (hiding in rain and culling when far away) and local procedural Web Audio ambience blending wind-through-grass, birdsong, and evening pond frogs/water shimmer near the pond, respecting all audio settings.
+
+#### Changed
+- **Player-centered minimap with edge arrow (`minimap.ts`, `mapImperialLayer.ts`):** Zoomed the minimap to a tight `95 m` player-centered window showing local streets, the curved S-bend highway, and the roadside pond, with an edge pointer arrow and distance readout toward the other city (`IMP` / `VIJ`). The full map continues to show both cities and the curved highway together.
+- **Low-quality scaling & instancing (`buildImperialHighway.ts`, `buildImperialWorld.ts`, `buildWorld.ts`, `engine.ts`):** Batched repeated plants, crops, stones, reeds, flowers, trees, lamps, and birds into instanced/merged meshes; reduced crop, reed, grass, flower, glow-pool, and bird density on Low quality; and distance-culled detailed highway props from deep inside Vij/Stadium.
+
+#### Fixed
+- **Soft peach-gold dawn (`skySystem.ts`):** Added a clock-based dawn envelope across `05:30–07:00` layered onto the seasonal solar arc so winter sunrise shifts never turn dawn pitch black. Kept the sunrise horizon glow visible during twilight, lifted hemisphere/ground bounce, and provided gentle warm low-angle sunlight consistently in Vij, the highway, and Imperial.
+- **`hiddenHq=true` check false positive (`vijCheck.ts`):** Preserved frustum culling on Cricket Board HQ and updated `runVijMegaCheck` to inspect `renderEngine.frustum.entries` and current zone—failing only if HQ is missing or wrongly hidden while actually inside the camera frustum outside Imperial.
+
+#### Docs & Verification
+- Extended `imperialCheck.ts` to verify S-bend corridor containment, bus-friendly minimum turning radius, switch sightline screening from both directions, and distant hill clearance. Synced version to `0.11.0` across `version.ts`, `package.json`, `metadata.json`, `index.html`, `DOCS.md`, and `AI-PLAY.md`.
 
 ### `0.10.0` — 2026-12-28
 

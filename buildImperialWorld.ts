@@ -1,6 +1,6 @@
 // buildImperialWorld.ts — Assembles Imperial highway and walled city layout (roads, square, south gate, plot markers)
 import * as THREE from 'three';
-import { appendRoadBuckets, buildImperialHighway } from './buildImperialHighway';
+import { appendRoadBuckets, buildImperialHighway, type HighwayHandles } from './buildImperialHighway';
 import { buildMergedMesh, prepGeo } from './geoMerge';
 import {
   IMPERIAL_BOUNDS, IMPERIAL_GATE_WIDTH, IMPERIAL_RESERVED_PLOTS, IMPERIAL_ROADS,
@@ -10,13 +10,15 @@ import type { MaterialLib } from './materialLib';
 
 export interface ImperialWorldHandles {
   highwayGroup: THREE.Group;
+  highway: HighwayHandles;
   imperialGroup: THREE.Group;
 }
 
 export function buildImperialWorld(mats: MaterialLib, parent: THREE.Object3D): ImperialWorldHandles {
   const unitBox = new THREE.BoxGeometry(1, 1, 1);
   const unitPlane = new THREE.PlaneGeometry(1, 1);
-  const highwayGroup = buildImperialHighway(mats, unitBox, unitPlane);
+  const highway = buildImperialHighway(mats, unitBox, unitPlane);
+  const highwayGroup = highway.group;
 
   const imperialGroup = new THREE.Group();
   imperialGroup.name = 'imperial_city';
@@ -80,5 +82,5 @@ export function buildImperialWorld(mats: MaterialLib, parent: THREE.Object3D): I
   unitBox.dispose();
   unitPlane.dispose();
   parent.add(highwayGroup, imperialGroup);
-  return { highwayGroup, imperialGroup };
+  return { highwayGroup, highway, imperialGroup };
 }

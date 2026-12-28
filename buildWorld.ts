@@ -49,8 +49,8 @@ export interface BuiltWorld {
   fuelStation: FuelStationHandle;
   expansionGroup: THREE.Group;
   vijMotorsGroup: THREE.Group;
-  highwayGroup: THREE.Group;
-  imperialGroup: THREE.Group;
+  highwayGroup: THREE.Group; imperialGroup: THREE.Group;
+  highway: import('./buildImperialHighway').HighwayHandles;
 }
 
 export function populateWorldGroup(
@@ -137,13 +137,13 @@ export function populateWorldGroup(
   buildCityPerimeter(plan, mats, group);
   const vijMotorsGroup = buildVijMotors(mats, group);
   const fuelStation = buildFuelStation(mats, group);
-  const { highwayGroup, imperialGroup } = buildImperialWorld(mats, group);
+  const { highwayGroup, highway, imperialGroup } = buildImperialWorld(mats, group);
   renderEngine?.configureWorld(plan.buildings, cullEntries);
   return {
     doors, switches, cullEntries, furnitureHits, buildingRigs,
     fountainGroup: builtProps.fountainGroup, gazeboGroup: builtProps.gazeboGroup,
     hillMat, treeHandles: builtProps.treeHandles, bloomMesh: builtProps.bloomMesh,
     propsGroup: builtProps.group, flowerMeshes: builtProps.flowerMeshes, lampMeshes: builtProps.lampMeshes,
-    detailHandles, stadium, fuelStation, expansionGroup, vijMotorsGroup, highwayGroup, imperialGroup,
+    detailHandles, stadium, fuelStation, expansionGroup, vijMotorsGroup, highwayGroup, highway, imperialGroup,
   };
 }

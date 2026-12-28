@@ -28,6 +28,30 @@ export const HIGHWAY_CONNECT_ROAD: RoadSegment = {
   axis: 'v', coord: 0, start: -264, end: -68, width: 8, sidewalk: 2,
 };
 
+export const HIGHWAY_S_BEND_AMP = 3.0;
+export const HIGHWAY_LANE_WIDTH = 8.0;
+export const HIGHWAY_SHOULDER_WIDTH = 1.6;
+export const HIGHWAY_POND = { x: -22.5, z: -146, rx: 8.6, rz: 12.2 };
+const S_BEND_NORM = 0.649519052838329; // peak of sin(2πt)*(1-cos(2πt))/2
+
+/** Shared bus-friendly S-bend centerline X (0 offset & 0 slope at both gates). */
+export function highwayCenterX(z: number): number {
+  const z0 = HIGHWAY_BOUNDS.maxZ; const z1 = HIGHWAY_BOUNDS.minZ;
+  if (z >= z0 || z <= z1) return 0;
+  const u = (2 * Math.PI * (z - z0)) / (z1 - z0);
+  return (HIGHWAY_S_BEND_AMP / S_BEND_NORM) * Math.sin(u) * (1 - Math.cos(u)) * 0.5;
+}
+
+/** First derivative dx/dz of the highway S-bend centerline. */
+export function highwaySlopeDXDZ(z: number): number {
+  const z0 = HIGHWAY_BOUNDS.maxZ; const z1 = HIGHWAY_BOUNDS.minZ;
+  if (z >= z0 || z <= z1) return 0;
+  const duDz = (2 * Math.PI) / (z1 - z0); const u = duDz * (z - z0);
+  return (HIGHWAY_S_BEND_AMP / S_BEND_NORM) * 0.5 * (Math.cos(u) * (1 - Math.cos(u)) + Math.sin(u) ** 2) * duDz;
+}
+
+/** Road tangent yaw angle (radians) matching highwayCenterX(z). */
+export function highwayYaw(z: number): number { return Math.atan2(highwaySlopeDXDZ(z), 1); }
 // Fixed seed-independent Imperial City layout (no buildings yet)
 export const IMPERIAL_ROADS: RoadSegment[] = [
   { axis: 'v', coord: 0, start: -350, end: -264, width: 8, sidewalk: 2 },

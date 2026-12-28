@@ -32,11 +32,16 @@ export function runVijMegaCheck(engine: TownEngine): VijMegaCheckReport {
   const workforce = auditWorkforceCounts(engine.npcSim.npcs);
   const cAudit = engine.npcSim.cricket.getAuditData();
 
-  // Verify Vij Cricket Board HQ exists and its exterior mesh stays visible (keepAcrossZones in renderEngine)
+  // Verify Vij Cricket Board HQ exists, is registered, and renders whenever inside the camera view outside Imperial
   const hqB = engine.plan.buildings.find((b) => b.id === 'cricket_hq');
   const hqEntry = engine.interior.cullEntries.find((e) => e.building.id === 'cricket_hq');
   const hqRoot = hqEntry?.interiorGroup.parent?.parent;
-  const hiddenHq = !hqB || (hqRoot ? !hqRoot.visible && engine.player.z < 100 : false);
+  const hqFrustum = engine.renderEngine.frustum.entries.find((e) => e.id === 'cricket_hq');
+  const zone = engine.renderEngine.getStats().zone;
+  const hiddenHq =
+    !hqB ||
+    !hqFrustum ||
+    (zone !== 'imperial' && !hqB.collapsed && hqFrustum.inFrustum && hqRoot ? !hqRoot.visible : false);
 
   const ok =
     outsideBorderCitizens.length === 0 &&

@@ -12,6 +12,7 @@ import type { StadiumRuntime } from './cricketTypes';
 import { buildHudSnapshot } from './engineHud';
 import { createRenderSetup } from './engineRender';
 import { createFarBuildingShells, type FarBuildingShells } from './farBuildingShells';
+import { createHighwayAudio } from './highwayAudio';
 import { findContainingBuilding } from './floorHeight';
 import { raycastFurniture } from './furnitureBuilder';
 import { createInteriorRuntime, type InteriorRuntime } from './interiorRuntime';
@@ -88,6 +89,7 @@ export function createTownEngine(
   const weather = createWeatherSystem(initialSeed);
   const weathering = createWeatheringMaterials();
   const townAudio = createTownAudio();
+  const highwayAudio = createHighwayAudio();
   const weatherVisuals = createWeatherVisuals(scene, initialQuality);
   const townLife = createTownLife(scene, initialQuality, [], [], mats);
 
@@ -146,6 +148,7 @@ export function createTownEngine(
     renderEngine.setConfig(fpsCap, effectiveShadows);
     weatherVisuals.setQuality(q);
     townLife.setQuality(q);
+    builtWorld?.highway.setQuality(q);
     traffic?.setQuality(q);
     // Keep camera.far at 650 so the radius-420 sky dome never clips; LodManager enforces per-quality draw distance!
     camera.far = 650; camera.updateProjectionMatrix();
@@ -163,6 +166,7 @@ export function createTownEngine(
     lastSeason = season;
     mats.updateSeason(season);
     builtWorld?.treeHandles.setSeason(season);
+    builtWorld?.highway.setSeason(season);
     livedIn?.setSeason(season);
     if (builtWorld?.hillMat) builtWorld.hillMat.color.set(hillColors[season]);
     if (builtWorld?.bloomMesh) {
@@ -227,6 +231,7 @@ export function createTownEngine(
     weather.snapToTime(timeSeconds);
     weatherVisuals.rebuildPuddles(plan);
     applySeasonVisuals(getCalendarSnapshot(timeSeconds).season);
+    built.highway.setQuality(quality);
     enableBuildingShadowCasters(built, !isSoftGl && shadowsEnabled && quality !== 'low');
     shadowDirty = true;
   };
@@ -314,6 +319,7 @@ export function createTownEngine(
       builtWorld.propsGroup.visible = zone === 'town';
       builtWorld.imperialGroup.visible = zone === 'imperial';
       builtWorld.highwayGroup.visible = true;
+      builtWorld.highway.update(elapsedSec, player.z, weather.state.rainIntensity > 0.35);
       builtWorld.expansionGroup.visible = zone === 'town';
       builtWorld.vijMotorsGroup.visible = zone === 'town';
       builtWorld.fuelStation.group.visible = zone === 'town';
@@ -381,6 +387,7 @@ export function createTownEngine(
         nearestNpcDist,
         nearestVehicle: traffic?.nearestVehicle(player.x, player.z) ?? null,
       });
+      highwayAudio.update(dt, player.x, player.z, cal.hour, weather.state, townAudio.getSettings());
     }
     const audioMs = nowMs() - ta0;
 
@@ -523,14 +530,14 @@ export function createTownEngine(
       shadowDirty = true;
       renderNow(0.033);
     },
-    unlockAudio: () => { breakable.unlockAudio(); townAudio.unlock(); },
+    unlockAudio: () => { breakable.unlockAudio(); townAudio.unlock(); highwayAudio.unlock(); },
     getAudioSettings: () => townAudio.getSettings(),
     setAudioSettings: (partial) => townAudio.setSettings(partial),
     getVehicles: () => traffic?.getSnapshots() ?? [],
     getBusStops: () => livedIn?.busStops ?? [],
     getStadium: () => builtWorld?.stadium ?? null,
     tapAt: (nx, ny) => {
-      breakable.unlockAudio(); townAudio.unlock();
+      breakable.unlockAudio(); townAudio.unlock(); highwayAudio.unlock();
       if (breakable.tool !== 'hand') {
         const res = breakable.attackAt(nx, ny, camera, player.x, player.z, player.floor);
         if (res) { inspectedLabel = res; inspectTimer = 3.2; }
@@ -572,7 +579,7 @@ export function createTownEngine(
       builtWorld?.fuelStation.dispose();
       renderEngine.resetScene(); npcRenderer.dispose(); breakable.dispose(); interior.dispose();
       livedIn?.dispose(); matchVisuals?.dispose(); townLife.dispose(); traffic?.dispose(); supplyVisuals?.dispose();
-      weatherVisuals.dispose(); weathering.dispose(); townAudio.dispose(); mats.dispose(); sky.dispose(); rs.dispose();
+      weatherVisuals.dispose(); weathering.dispose(); highwayAudio.dispose(); townAudio.dispose(); mats.dispose(); sky.dispose(); rs.dispose();
     },
   };
 }
